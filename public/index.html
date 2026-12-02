@@ -120,6 +120,8 @@
       stroke-linejoin: round;
     }
 
+    .provider-icon { inline-size: 18px; block-size: 18px; }
+
     .icon-library { position: absolute; inline-size: 0; block-size: 0; overflow: hidden; }
 
     @media (min-width: 920px) and (min-height: 680px) {
@@ -437,6 +439,8 @@
       font-weight: 650;
       color: var(--text-secondary);
     }
+
+    .kpi-top-label > .provider-icon { inline-size: 14px; block-size: 14px; }
 
     .kpi-footer {
       display: flex;
@@ -2305,6 +2309,9 @@
     <symbol id="ui-pin" viewBox="0 0 24 24"><path d="M12 22s6-5.8 6-12a6 6 0 1 0-12 0c0 6.2 6 12 6 12Zm0-15a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"/></symbol>
     <symbol id="ui-warning" viewBox="0 0 24 24"><path d="m12 3 10 17H2L12 3Zm0 6v4m0 3h.1"/></symbol>
     <symbol id="ui-provider" viewBox="0 0 24 24"><path d="M12 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12Z"/></symbol>
+    <symbol id="ui-provider-openai" viewBox="0 0 24 24"><path d="m12 3.1 4.2 2.4v4.8l-4.2 2.4-4.2-2.4V5.5L12 3.1Zm0 9.6 4.2 2.4v4.8L12 22.3l-4.2-2.4v-4.8l4.2-2.4Zm-4.2-7.2L3.6 7.9v4.8l4.2 2.4m8.4-9.6 4.2 2.4v4.8l-4.2 2.4M7.8 10.3 12 12.7l4.2-2.4m-8.4 4.8 4.2 2.4 4.2-2.4"/></symbol>
+    <symbol id="ui-provider-antigravity" viewBox="0 0 24 24"><path d="m12 2.5 2.4 7.1 7.1 2.4-7.1 2.4-2.4 7.1-2.4-7.1-7.1-2.4 7.1-2.4L12 2.5Z"/></symbol>
+    <symbol id="ui-provider-claude" viewBox="0 0 24 24"><path d="m12 2.5 1.5 5.2 3.4-4.2-1.7 5.2 5.2-1.7-4.2 3.4 5.2 1.6-5.2 1.5 4.2 3.4-5.2-1.7 1.7 5.2-3.4-4.2-1.5 5.2-1.6-5.2-3.4 4.2 1.7-5.2-5.2 1.7 4.2-3.4L2.5 12l5.2-1.6-4.2-3.4 5.2 1.7-1.7-5.2 3.4 4.2L12 2.5Z"/></symbol>
   </svg>
   <div id="voxel-tooltip" class="voxel-tooltip" aria-hidden="true"></div>
 
@@ -2403,7 +2410,7 @@
 
       <div class="kpi-card is-today is-inactive" data-tip-key="kpi-today-claude">
         <div class="kpi-top">
-          <span class="kpi-top-label"><span class="dot dot-claude"></span><span class="kpi-label-text">今日 Claude</span></span>
+          <span class="kpi-top-label"><svg class="ui-icon provider-icon icon-claude" aria-hidden="true"><use href="#ui-provider-claude"></use></svg><span class="kpi-label-text">今日 Claude</span></span>
         </div>
         <div class="kpi-value-row">
           <div class="kpi-value" id="today-claude-cost">$0.00</div>
@@ -2417,7 +2424,7 @@
 
       <div class="kpi-card is-today is-inactive" data-tip-key="kpi-today-agy">
         <div class="kpi-top">
-          <span class="kpi-top-label"><span class="dot dot-agy"></span><span class="kpi-label-text">今日 Antigravity</span></span>
+          <span class="kpi-top-label"><svg class="ui-icon provider-icon icon-agy" aria-hidden="true"><use href="#ui-provider-antigravity"></use></svg><span class="kpi-label-text">今日 Antigravity</span></span>
         </div>
         <div class="kpi-value-row">
           <div class="kpi-value" id="today-agy-cost">$0.00</div>
@@ -2431,7 +2438,7 @@
 
       <div class="kpi-card is-today is-inactive" data-tip-key="kpi-today-gpt">
         <div class="kpi-top">
-          <span class="kpi-top-label"><span class="dot dot-gpt"></span><span class="kpi-label-text">今日 OpenAI / GPT</span></span>
+          <span class="kpi-top-label"><svg class="ui-icon provider-icon icon-gpt" aria-hidden="true"><use href="#ui-provider-openai"></use></svg><span class="kpi-label-text">今日 OpenAI / GPT</span></span>
         </div>
         <div class="kpi-value-row">
           <div class="kpi-value" id="today-gpt-cost">$0.00</div>
@@ -2495,7 +2502,7 @@
           <div class="quota-card-header">
             <div class="platform-title">
               <span class="panel-drag-handle"><svg class="ui-icon" aria-hidden="true"><use href="#ui-grip"></use></svg></span>
-              <span class="dot dot-claude"></span>
+              <svg class="ui-icon provider-icon icon-claude" aria-hidden="true"><use href="#ui-provider-claude"></use></svg>
               <span>Claude Code</span>
               <span class="badge badge-claude" id="claude-plan-badge">—</span>
               <span class="pixel-tag live-tag">LIVE</span>
@@ -2551,7 +2558,7 @@
           <div class="quota-card-header">
             <div class="platform-title">
               <span class="panel-drag-handle"><svg class="ui-icon" aria-hidden="true"><use href="#ui-grip"></use></svg></span>
-              <span class="dot dot-gpt"></span>
+              <svg class="ui-icon provider-icon icon-gpt" aria-hidden="true"><use href="#ui-provider-openai"></use></svg>
               <span>OpenAI Codex / GPT</span>
               <span class="badge badge-gpt" id="gpt-plan-badge">—</span>
               <span class="pixel-tag live-tag">LIVE</span>
@@ -2607,7 +2614,7 @@
           <div class="quota-card-header">
             <div class="platform-title">
               <span class="panel-drag-handle"><svg class="ui-icon" aria-hidden="true"><use href="#ui-grip"></use></svg></span>
-              <span class="dot dot-agy"></span>
+              <svg class="ui-icon provider-icon icon-agy" aria-hidden="true"><use href="#ui-provider-antigravity"></use></svg>
               <span>Google Antigravity</span>
               <span class="badge badge-agy" id="agy-plan-badge">—</span>
               <span class="pixel-tag live-tag">LIVE</span>
@@ -3141,9 +3148,9 @@
       <h2 id="weekly-breakdown-title" data-icon-heading><svg class="ui-icon" aria-hidden="true"><use href="#ui-calendar"></use></svg><span>周额度每日消耗与 5 小时窗口统计</span></h2>
       <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;">
         <div class="segmented" id="weekly-pool-switcher" role="group" aria-label="配额池切换">
-          <button type="button" data-weekly-pool="claude" class="active"><svg class="ui-icon icon-claude" aria-hidden="true"><use href="#ui-provider"></use></svg> Claude 周额度</button>
-          <button type="button" data-weekly-pool="gpt"><svg class="ui-icon icon-gpt" aria-hidden="true"><use href="#ui-provider"></use></svg> GPT 周额度</button>
-          <button type="button" data-weekly-pool="agy-gemini"><svg class="ui-icon icon-agy" aria-hidden="true"><use href="#ui-provider"></use></svg> AGY Gemini 周额度</button>
+          <button type="button" data-weekly-pool="claude" class="active"><svg class="ui-icon icon-claude" aria-hidden="true"><use href="#ui-provider-claude"></use></svg> Claude 周额度</button>
+          <button type="button" data-weekly-pool="gpt"><svg class="ui-icon icon-gpt" aria-hidden="true"><use href="#ui-provider-openai"></use></svg> GPT 周额度</button>
+          <button type="button" data-weekly-pool="agy-gemini"><svg class="ui-icon icon-agy" aria-hidden="true"><use href="#ui-provider-antigravity"></use></svg> AGY Gemini 周额度</button>
           <button type="button" data-weekly-pool="agy-tp"><svg class="ui-icon icon-tp" aria-hidden="true"><use href="#ui-provider"></use></svg> AGY 第三方周额度</button>
         </div>
         <button type="button" class="btn btn-icon dialog-maximize" id="btn-maximize-weekly" aria-label="最大化 / 还原窗口" aria-pressed="false" title="最大化 / 还原窗口">
@@ -3256,9 +3263,9 @@
     <div style="display: flex; flex-direction: column; gap: 0.75rem;">
       <!-- Pool Switcher -->
       <div class="segmented" id="qr-pool-switcher" role="group" aria-label="选择配额池">
-        <button type="button" data-qr-pool="claude" class="active"><svg class="ui-icon icon-claude" aria-hidden="true"><use href="#ui-provider"></use></svg> Claude</button>
-        <button type="button" data-qr-pool="gpt"><svg class="ui-icon icon-gpt" aria-hidden="true"><use href="#ui-provider"></use></svg> OpenAI / GPT</button>
-        <button type="button" data-qr-pool="agy-gemini"><svg class="ui-icon icon-agy" aria-hidden="true"><use href="#ui-provider"></use></svg> AGY Gemini</button>
+        <button type="button" data-qr-pool="claude" class="active"><svg class="ui-icon icon-claude" aria-hidden="true"><use href="#ui-provider-claude"></use></svg> Claude</button>
+        <button type="button" data-qr-pool="gpt"><svg class="ui-icon icon-gpt" aria-hidden="true"><use href="#ui-provider-openai"></use></svg> OpenAI / GPT</button>
+        <button type="button" data-qr-pool="agy-gemini"><svg class="ui-icon icon-agy" aria-hidden="true"><use href="#ui-provider-antigravity"></use></svg> AGY Gemini</button>
         <button type="button" data-qr-pool="agy-tp"><svg class="ui-icon icon-tp" aria-hidden="true"><use href="#ui-provider"></use></svg> AGY 第三方</button>
       </div>
 
@@ -3355,8 +3362,15 @@
     let currentSnapshot = null;
     const dashboardLanguage = document.documentElement.lang === 'ja' ? 'ja' : 'zh';
     const dashboardDateLocale = dashboardLanguage === 'ja' ? 'ja-JP' : 'en-US';
+    const PROVIDER_ICON_BY_CLASS = Object.freeze({
+      'icon-claude': 'provider-claude',
+      'icon-agy': 'provider-antigravity',
+      'icon-gpt': 'provider-openai'
+    });
     function uiIcon(name, extraClass = '') {
-      return `<svg class="ui-icon${extraClass ? ' ' + extraClass : ''}" aria-hidden="true"><use href="#ui-${name}"></use></svg>`;
+      const providerClass = extraClass.split(/\s+/).find(className => PROVIDER_ICON_BY_CLASS[className]);
+      const iconName = name === 'provider' && providerClass ? PROVIDER_ICON_BY_CLASS[providerClass] : name;
+      return `<svg class="ui-icon${extraClass ? ' ' + extraClass : ''}" aria-hidden="true"><use href="#ui-${iconName}"></use></svg>`;
     }
 
     function setIconText(element, icon, label) {
