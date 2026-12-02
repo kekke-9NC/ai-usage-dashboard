@@ -86,19 +86,32 @@ final class WidgetPanelController {
     }
 
     func applyPreferences() {
-        // The desktop icon level keeps the panel above the wallpaper and behind normal windows.
-        let desktopLevel = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
-        panel.level = model.preferences.layer == .desktop ? desktopLevel : .floating
+        Self.applyPlacement(to: panel, layer: model.preferences.layer, allSpaces: model.preferences.allSpaces)
         panel.alphaValue = model.preferences.opacity
-        panel.collectionBehavior = model.preferences.allSpaces
-            ? [.canJoinAllSpaces, .stationary, .ignoresCycle]
-            : [.moveToActiveSpace, .stationary, .ignoresCycle]
 
         switch model.preferences.appearance {
         case .system: panel.appearance = nil
         case .light: panel.appearance = NSAppearance(named: .aqua)
         case .dark: panel.appearance = NSAppearance(named: .darkAqua)
         }
+    }
+
+    static func applyPlacement(to panel: NSPanel, layer: WidgetLayer, allSpaces: Bool) {
+        // The desktop icon level keeps the panel above the wallpaper and behind normal windows.
+        let level = layer == .desktop
+            ? NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
+            : .floating
+        if panel.level != level { panel.level = level }
+        if panel.canHide { panel.canHide = false }
+
+        var behavior: NSWindow.CollectionBehavior = [.stationary, .ignoresCycle]
+        if allSpaces {
+            behavior.insert(.canJoinAllSpaces)
+            if layer == .floating {
+                behavior.insert(.fullScreenAuxiliary)
+            }
+        }
+        if panel.collectionBehavior != behavior { panel.collectionBehavior = behavior }
     }
 
     func show(focus: Bool = false) {
