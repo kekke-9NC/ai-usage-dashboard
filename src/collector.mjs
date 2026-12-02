@@ -4157,13 +4157,14 @@ function findDiscreteCycleWindow(sortedTurns, windowDurationMs, nowMs) {
   };
 }
 
-// Dynamic Timezone Engine: Supports UTC+8 ('Asia/Shanghai' / 东八区) and US Eastern ('America/New_York' / 美东, auto EDT/EST)
+// Shanghai and Tokyo use fixed offsets. US Eastern switches between EDT and EST.
 const DAY_MS = 24 * 3600 * 1000;
 let activeTimezoneId = 'Asia/Shanghai';
 
 function normalizeTimezoneId(tz) {
   if (!tz) return 'Asia/Shanghai';
   const s = String(tz).trim().toLowerCase();
+  if (s === 'asia/tokyo' || s === 'jst' || s === 'utc+9') return 'Asia/Tokyo';
   if (s === 'et' || s === 'us-east' || s === 'est' || s === 'edt' || s.includes('new_york') || s.includes('america')) {
     return 'America/New_York';
   }
@@ -4171,12 +4172,19 @@ function normalizeTimezoneId(tz) {
 }
 
 function getTzLabel(tz = activeTimezoneId) {
-  return normalizeTimezoneId(tz) === 'America/New_York' ? '美东 (ET)' : '东八区 (UTC+8)';
+  switch (normalizeTimezoneId(tz)) {
+    case 'Asia/Tokyo': return '日本标准时间 (JST)';
+    case 'America/New_York': return '美东 (ET)';
+    default: return '东八区 (UTC+8)';
+  }
 }
 
 // Compute exact UTC offset in ms for a given timestamp in the active timezone (handles US Eastern DST automatically)
 function getTzOffsetMsAt(tsMs, tz = activeTimezoneId) {
   const norm = normalizeTimezoneId(tz);
+  if (norm === 'Asia/Tokyo') {
+    return 9 * 3600 * 1000;
+  }
   if (norm === 'Asia/Shanghai') {
     return 8 * 3600 * 1000;
   }
@@ -6942,7 +6950,6 @@ export async function getDashboardSnapshot({ days = 30, tz = null, force = false
 async function computeDashboardSnapshotInternal({ days = 30, tz = 'Asia/Shanghai', force = false, settings }) {
   const startPerf = performance.now();
   await refreshPricingModule();
-  activeTimezoneId = tz;
 
   // Fetch live official quotas (Antigravity LS RPC + Claude OAuth + Codex WHAM):
   // - When `force` is true: await full fresh responses (with Antigravity forceRefresh=true)
@@ -6973,6 +6980,8 @@ async function computeDashboardSnapshotInternal({ days = 30, tz = 'Asia/Shanghai
     ]);
   }
 
+  // Set the timezone after the last await so concurrent snapshots cannot change it during aggregation.
+  activeTimezoneId = tz;
   const liveQuota = loadLiveQuota();
   let quotaHistory = archiveLiveQuotaSnapshot(liveQuota);
   const claudeOfficialHistory = loadClaudeOfficialPlanUsage();
@@ -7022,11 +7031,14 @@ async function computeDashboardSnapshotInternal({ days = 30, tz = 'Asia/Shanghai
   const fullDataSig = `${sessionsSig}|${liveSig}|${settingsSig}|${plansSig}`;
   const snapCacheKey = `${days}|${activeTimezoneId}`;
   const cachedSnap = memoizedHeavyAgg.lastSnapshots.get(snapCacheKey);
+  const nowMs = Date.now();
+  const todayDateStr = toLocalDateStr(nowMs);
   if (
     !force &&
     cachedSnap &&
     cachedSnap.dataSig === fullDataSig &&
-    Date.now() - cachedSnap.createdAt < 6000
+    cachedSnap.snapshot.todayStats.date === todayDateStr &&
+    nowMs - cachedSnap.createdAt < 6000
   ) {
     return {
       ...cachedSnap.snapshot,
@@ -7036,7 +7048,6 @@ async function computeDashboardSnapshotInternal({ days = 30, tz = 'Asia/Shanghai
     };
   }
 
-  const nowMs = Date.now();
   const turnsByPool = buildTurnsByPoolMap(allClaudeTurns, allAgyTurns, allGptTurns);
   const reconciled = reconcileExpiredQuotaResets(nowMs, turnsByPool, settings, liveQuota, {
     claudeOfficialHistory, codexAuthInfo
@@ -7079,7 +7090,6 @@ async function computeDashboardSnapshotInternal({ days = 30, tz = 'Asia/Shanghai
 
   // Date range filter for dashboard charts & tables (using activeTimezoneId)
   const todayStartMs = getTzDayStartMs(nowMs);
-  const todayDateStr = toLocalDateStr(nowMs);
 
   const cutoffMs =
     days === 'all' || !days
@@ -7101,7 +7111,7 @@ async function computeDashboardSnapshotInternal({ days = 30, tz = 'Asia/Shanghai
     combined: createTpsTracker()
   };
 
-  // Dedicated Today's real-time statistics (00:00 UTC+8 -> now)
+  // Dedicated statistics from the active timezone's midnight through now.
   const todayTotals = {
     date: todayDateStr,
     claude: { turns: 0, sessions: 0, inputTokens: 0, cacheWriteTokens: 0, cacheReadTokens: 0, outputTokens: 0, totalTokens: 0, costUsd: 0, cacheSavingsUsd: 0 },
@@ -7321,7 +7331,7 @@ async function computeDashboardSnapshotInternal({ days = 30, tz = 'Asia/Shanghai
       sessionModels.add(t.modelLabel || t.model);
       addTurnToTpsTracker(sessionTpsTracker, t);
 
-      // Daily aggregation in UTC+8 (东八区 date string YYYY-MM-DD)
+      // Daily aggregation by date in the active timezone.
       const ts = t._ts !== undefined ? t._ts : Date.parse(t.timestamp);
       if (!Number.isNaN(ts)) {
         const dayKey = toLocalDateStr(ts);

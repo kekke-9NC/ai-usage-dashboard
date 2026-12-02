@@ -2378,10 +2378,11 @@
         <button type="button" data-platform="gpt">GPT</button>
       </div>
 
-      <!-- Timezone Switcher (东八区 UTC+8 vs 美东 ET) -->
+      <!-- Timezone Switcher -->
       <div class="segmented" id="timezone-toggle" role="group" aria-label="统计时区切换">
-        <button type="button" data-tz="Asia/Shanghai" class="active" title="按东八区 (UTC+8 北京时间) 统计每日与时段数据">🌏 东八</button>
-        <button type="button" data-tz="America/New_York" title="按美东时间 (America/New_York EDT/EST) 统计每日与时段数据">🗽 美东</button>
+        <button type="button" data-tz="Asia/Shanghai" class="active" aria-pressed="true" title="按东八区 (UTC+8 北京时间) 统计每日与时段数据">🌏 东八</button>
+        <button type="button" data-tz="Asia/Tokyo" aria-pressed="false" title="按日本标准时间 (JST UTC+9) 统计每日与时段数据">🇯🇵 日本时间</button>
+        <button type="button" data-tz="America/New_York" aria-pressed="false" title="按美东时间 (America/New_York EDT/EST) 统计每日与时段数据">🗽 美东</button>
       </div>
 
       <!-- Layout Mode Presets -->
@@ -3370,11 +3371,31 @@
     let selectedModelScope = 'period';
     let selectedWeeklyPool = 'claude';
     let selectedWeeklyView = 'daily';
-    let selectedTimezone = localStorage.getItem('ai-usage-timezone') || 'Asia/Shanghai';
+    const timezoneLabels = {
+      'Asia/Shanghai': { hourly: '东八区 UTC+8', timestamp: '东八 UTC+8', badge: 'UTC+8' },
+      'Asia/Tokyo': { hourly: '日本标准时间 UTC+9', timestamp: 'JST', badge: 'JST' },
+      'America/New_York': { hourly: '美东 ET', timestamp: '美东 ET', badge: 'ET' }
+    };
+    const timezoneToggle = document.getElementById('timezone-toggle');
+    const timezoneButtons = timezoneToggle.querySelectorAll('button[data-tz]');
+    const timezoneStorageKey = dashboardLanguage === 'ja' ? 'ai-usage-timezone-ja' : 'ai-usage-timezone';
+    const storedTimezone = localStorage.getItem(timezoneStorageKey);
+    let selectedTimezone = Object.hasOwn(timezoneLabels, storedTimezone)
+      ? storedTimezone
+      : timezoneToggle.querySelector('button.active').dataset.tz;
 
-    function getTzOffsetMsAt(tsMs, tz = selectedTimezone) {
+    function displayTimezone() {
+      const timezone = currentSnapshot?.timezone;
+      return Object.hasOwn(timezoneLabels, timezone) ? timezone : selectedTimezone;
+    }
+
+    function updateHourlyTimezoneLabel() {
+      document.getElementById('hourly-tz-label').textContent = timezoneLabels[displayTimezone()].hourly;
+    }
+
+    function getTzOffsetMsAt(tsMs, tz = displayTimezone()) {
       if (tz !== 'America/New_York') {
-        return 8 * 3600 * 1000;
+        return (tz === 'Asia/Tokyo' ? 9 : 8) * 3600 * 1000;
       }
       const d = new Date(tsMs);
       const year = d.getUTCFullYear();
@@ -3388,28 +3409,28 @@
       return (isEdt ? -4 : -5) * 3600 * 1000;
     }
 
-    const toTz8Date = msOrIso => {
+    const toTzDate = msOrIso => {
       const ts = typeof msOrIso === 'number' ? msOrIso : Date.parse(msOrIso);
-      return Number.isNaN(ts) ? null : new Date(ts + getTzOffsetMsAt(ts, selectedTimezone));
+      return Number.isNaN(ts) ? null : new Date(ts + getTzOffsetMsAt(ts));
     };
-    const fmtTz8YMD = msOrIso => {
-      const d = toTz8Date(msOrIso);
+    const fmtTzYMD = msOrIso => {
+      const d = toTzDate(msOrIso);
       if (!d) return '';
       const yyyy = d.getUTCFullYear();
       const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
       const dd = String(d.getUTCDate()).padStart(2, '0');
       return `${yyyy}-${mm}-${dd}`;
     };
-    const fmtTz8HMS = msOrIso => {
-      const d = toTz8Date(msOrIso);
+    const fmtTzHMS = msOrIso => {
+      const d = toTzDate(msOrIso);
       if (!d) return '--:--:--';
       return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}:${String(d.getUTCSeconds()).padStart(2, '0')}`;
     };
-    const fmtTz8Full = msOrIso => {
-      const d = toTz8Date(msOrIso);
+    const fmtTzFull = msOrIso => {
+      const d = toTzDate(msOrIso);
       if (!d) return '--';
-      const tzShort = selectedTimezone === 'America/New_York' ? '美东 ET' : '东八 UTC+8';
-      return `${fmtTz8YMD(msOrIso)} ${fmtTz8HMS(msOrIso)} (${tzShort})`;
+      const tzShort = timezoneLabels[displayTimezone()].timestamp;
+      return `${fmtTzYMD(msOrIso)} ${fmtTzHMS(msOrIso)} (${tzShort})`;
     };
 
     const fmtTokens = n => {
@@ -3637,10 +3658,10 @@
           ? 'var(--agy-color)'
           : 'var(--text-secondary)';
       const startRow = ri.effectiveCycleStartAt
-        ? `<div class="tip-row"><span class="tip-label">有效起算时间</span><span class="tip-val">${fmtTz8YMD(ri.effectiveCycleStartAt).slice(5)} ${fmtTz8HMS(ri.effectiveCycleStartAt).slice(0, 5)}</span></div>`
+        ? `<div class="tip-row"><span class="tip-label">有效起算时间</span><span class="tip-val">${fmtTzYMD(ri.effectiveCycleStartAt).slice(5)} ${fmtTzHMS(ri.effectiveCycleStartAt).slice(0, 5)}</span></div>`
         : '';
       const natRow = ri.naturalResetsAt
-        ? `<div class="tip-row"><span class="tip-label">自然重置时间</span><span class="tip-val">${fmtTz8YMD(ri.naturalResetsAt).slice(5)} ${fmtTz8HMS(ri.naturalResetsAt).slice(0, 5)}</span></div>`
+        ? `<div class="tip-row"><span class="tip-label">自然重置时间</span><span class="tip-val">${fmtTzYMD(ri.naturalResetsAt).slice(5)} ${fmtTzHMS(ri.naturalResetsAt).slice(0, 5)}</span></div>`
         : '';
       return `
         <div class="tip-row"><span class="tip-label">周期计算模式</span><span class="tip-val" style="color:${modeColor};">${modeText}</span></div>
@@ -3674,7 +3695,7 @@
       const resetAt = quotaResetAt(fiveHour);
       if (!resetAt && !hasQuotaUsage(fiveHour)) return '';
       const resetTimeStr = resetAt
-        ? `${fmtTz8YMD(resetAt).slice(5)} ${fmtTz8HMS(resetAt).slice(0, 5)}`
+        ? `${fmtTzYMD(resetAt).slice(5)} ${fmtTzHMS(resetAt).slice(0, 5)}`
         : '待机（无活跃窗口）';
       const srcColor =
         fiveHour.resetSource === 'official_live'
@@ -3815,13 +3836,9 @@
           }
         }
         upgradePollRetries = 0;
-        const hourlyTzEl = document.getElementById('hourly-tz-label');
-        if (hourlyTzEl) {
-          hourlyTzEl.textContent =
-            selectedTimezone === 'America/New_York' ? '美东 ET' : '东八区 UTC+8';
-        }
-        const tStr = fmtTz8HMS(currentSnapshot.generatedAt);
-        const tzBadge = selectedTimezone === 'America/New_York' ? 'ET' : 'UTC+8';
+        updateHourlyTimezoneLabel();
+        const tStr = fmtTzHMS(currentSnapshot.generatedAt);
+        const tzBadge = timezoneLabels[displayTimezone()].badge;
         const updated = dashboardLanguage === 'ja' ? '更新' : 'SYNC';
         statusEl.textContent = `${updated} ${currentSnapshot.scanDurationMs}ms · ${tStr} (${tzBadge})`;
         renderAll();
@@ -4045,8 +4062,8 @@
         return c + a + g + x;
       };
 
-      // Determine anchor date in UTC+8 (latest in series or today in UTC+8)
-      let todayDateStr = currentSnapshot.todayStats?.date || fmtTz8YMD(Date.now());
+      // Anchor the calendar to today in the displayed timezone or the latest date in the series.
+      let todayDateStr = currentSnapshot.todayStats?.date || fmtTzYMD(Date.now());
       if (series.length > 0) {
         const lastSeriesDate = series[series.length - 1].date;
         if (lastSeriesDate > todayDateStr) todayDateStr = lastSeriesDate;
@@ -4834,14 +4851,14 @@
       sessionsTbody.innerHTML =
         sessions
           .map(s => {
-            const isToday = fmtTz8YMD(s.lastTimestamp) === todayDate;
+            const isToday = fmtTzYMD(s.lastTimestamp) === todayDate;
             const sTpsTitle = s.avgTps > 0
               ? `平均输出: ${s.avgTps} tok/s | 峰值: ${s.peakTps} tok/s${s.avgThinkingTps > 0 ? ` | 思考速率: ${s.avgThinkingTps} tok/s` : ''}`
               : '暂无有效测速数据';
             const sTpsText = s.avgTps > 0 ? `${s.avgTps}<span style="font-size:0.62rem;color:var(--text-secondary);">/s</span>` : '<span style="color:var(--text-secondary);">--</span>';
             return `
         <tr>
-          <td style="color: var(--text-secondary);" title="${fmtTz8Full(s.lastTimestamp)}">
+          <td style="color: var(--text-secondary);" title="${fmtTzFull(s.lastTimestamp)}">
             ${isToday ? '<span class="badge badge-today" style="margin-inline-end:0.25rem;">今日</span>' : ''}${fmtRelativeTime(s.lastTimestamp)}
           </td>
           <td>
@@ -4934,13 +4951,13 @@
 
       const fmtShortDT = iso => {
         if (!iso) return '--';
-        const d = toTz8Date(iso);
+        const d = toTzDate(iso);
         if (!d) return '--';
         return `${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')} ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
       };
       const fmtShortDate = iso => {
         if (!iso) return '--';
-        const d = toTz8Date(iso);
+        const d = toTzDate(iso);
         if (!d) return '--';
         return `${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
       };
@@ -5889,8 +5906,8 @@
       const usage = quotaUsage(window);
       document.getElementById(`qr-${id}-usage`).textContent = window && !unavailable
         ? `${usage} (${quotaCost(window.costUsd, budget)})` : usage;
-      document.getElementById(`qr-${id}-start`).textContent = startAt ? fmtTz8Full(startAt) : '—';
-      document.getElementById(`qr-${id}-reset`).textContent = resetAt ? fmtTz8Full(resetAt) : hasQuotaUsage(window) ? '待机' : '—';
+      document.getElementById(`qr-${id}-start`).textContent = startAt ? fmtTzFull(startAt) : '—';
+      document.getElementById(`qr-${id}-reset`).textContent = resetAt ? fmtTzFull(resetAt) : hasQuotaUsage(window) ? '待机' : '—';
       document.getElementById(`qr-${id}-countdown`).textContent = resetAt || hasQuotaUsage(window) ? fmtResetCountdown(resetAt) : '—';
       document.getElementById(`qr-${id}-desc`).textContent = unavailable ? '' :
         window?.officialDescription || window?.resetInfo?.note || window?.resetSourceLabel || '';
@@ -5931,7 +5948,7 @@
       }
       const lastSyncTs = diag?.syncedAt || sd?.syncedAt || fh?.syncedAt || null;
       if (diagSyncedAt) {
-        diagSyncedAt.textContent = lastSyncTs ? `同步于 ${fmtTz8Full(lastSyncTs)}` : '尚未直连同步';
+        diagSyncedAt.textContent = lastSyncTs ? `同步于 ${fmtTzFull(lastSyncTs)}` : '尚未直连同步';
       }
 
       renderQuotaDiagnosticWindow('5h', fh, quota?.fiveHourBudgetUsd);
@@ -5959,7 +5976,7 @@
                 <div style="display:flex;align-items:center;gap:0.35rem;min-inline-size:0;">
                   <span class="reset-mode-badge ${badgeCls}">${badgeText}</span>
                   <span class="badge" style="font-size:0.56rem;">${srcText}</span>
-                  <span style="font-family:var(--font-mono);color:var(--text-primary);white-space:nowrap;">${fmtTz8YMD(ev.resetAt).slice(5)} ${fmtTz8HMS(ev.resetAt).slice(0, 5)}</span>
+                  <span style="font-family:var(--font-mono);color:var(--text-primary);white-space:nowrap;">${fmtTzYMD(ev.resetAt).slice(5)} ${fmtTzHMS(ev.resetAt).slice(0, 5)}</span>
                   <span style="color:var(--text-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${ev.note || ''}">${ev.note || ''}</span>
                 </div>
                 <span style="font-family:var(--font-mono);color:var(--text-secondary);white-space:nowrap;">前段 ${quotaPercent(ev.prevUsedPct)}</span>
@@ -6073,16 +6090,22 @@
       });
     });
 
-    // Timezone Switcher (东八 Asia/Shanghai vs 美东 America/New_York)
-    document.querySelectorAll('#timezone-toggle button').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.tz === selectedTimezone);
-      btn.addEventListener('click', async () => {
+    function updateTimezoneButtons() {
+      timezoneButtons.forEach(btn => {
+        const active = btn.dataset.tz === selectedTimezone;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-pressed', String(active));
+      });
+    }
+
+    updateTimezoneButtons();
+    updateHourlyTimezoneLabel();
+    timezoneButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
         selectedTimezone = btn.dataset.tz;
-        localStorage.setItem('ai-usage-timezone', selectedTimezone);
-        document.querySelectorAll('#timezone-toggle button').forEach(b => {
-          b.classList.toggle('active', b.dataset.tz === selectedTimezone);
-        });
-        await dashboardFetch('/api/settings', {
+        localStorage.setItem(timezoneStorageKey, selectedTimezone);
+        updateTimezoneButtons();
+        dashboardFetch('/api/settings', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ timezone: selectedTimezone })
