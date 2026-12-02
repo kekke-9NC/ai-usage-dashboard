@@ -158,7 +158,7 @@ test('HTTP responses select localized HTML and Japanese dynamic error messages',
   assert.equal(ja.headers.get('content-language'), 'ja');
   assert.match(ja.headers.get('vary') || '', /Accept-Language/i);
   assert.match(jaHtml, /<html lang="ja">/);
-  assert.match(jaHtml, /<title>AI利用状況/);
+  assert.match(jaHtml, /<title>AI 使用量 · Usage Dashboard<\/title>/);
   assert.match(jaHtml, /日本語/);
   assert.match(jaHtml, /稼働/);
   assert.match(jaHtml, /使用量/);
@@ -170,7 +170,7 @@ test('HTTP responses select localized HTML and Japanese dynamic error messages',
   assert.equal(zh.headers.get('content-language'), 'zh-CN');
   assert.match(zhHtml, /<html lang="zh-CN">/);
   assert.match(zhHtml, /语言/);
-  assert.doesNotMatch(zhHtml, /AI利用状況/);
+  assert.match(zhHtml, /<title>AI 消耗 · Usage Dashboard<\/title>/);
 
   const negotiated = await request(`${baseUrl}/`, { headers: { 'Accept-Language': 'ja-JP,ja;q=0.9' } });
   assert.equal(negotiated.headers.get('content-language'), 'ja');
