@@ -10,6 +10,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as staticPricing from './pricing.mjs';
 import { SUBSCRIPTION_PLANS, PRICING_VERSION } from './pricing.mjs';
 import { syncRpcModels, noteSeenModels, describeRegistry } from './model-registry.mjs';
+import {
+  codexWindowKey, normalizeCodexLiveQuota, parseQuotaTimestampMs as parseResetTimestampMs,
+  parseWhamWindows, quotaWindowSeconds, resolveQuotaPlan
+} from './quota.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -20,7 +24,7 @@ let lastPricingMtimeMs = 0;
 // Incremental file parse cache: filePath -> { mtimeMs, size, pricingVersion, ..., data }
 let ENGINE_VERSION = staticPricing.PRICING_VERSION;
 const CLAUDE_PARSER_VERSION = 6;
-const CODEX_PARSER_VERSION = 8;
+const CODEX_PARSER_VERSION = 9;
 const AGY_PARSER_VERSION = 7;
 const fileCache = new Map();
 const logFileCache = new Map();
@@ -89,14 +93,6 @@ const memoizedHeavyAgg = {
   annualSeries: null,
   lastSnapshots: new Map() // key -> { createdAt, dataSig, snapshot }
 };
-
-function parseResetTimestampMs(val) {
-  if (val === null || val === undefined || val === '') return NaN;
-  if (typeof val === 'number') return val < 1e11 ? val * 1000 : val;
-  const n = Number(val);
-  if (!Number.isNaN(n) && String(val).trim() !== '') return n < 1e11 ? n * 1000 : n;
-  return Date.parse(val);
-}
 
 function hydrateSessionData(data, pricingVersion = ENGINE_VERSION) {
   if (!data) return data;
@@ -316,36 +312,44 @@ function flushDiskCache() {
   } catch {}
 }
 
+const LEGACY_DEFAULT_PLANS = { claude: 'pro', antigravity: 'ultra5x', gpt: 'plus' };
+
+function normalizePlanSettings(settings, legacy) {
+  const catalog = activePricing.SUBSCRIPTION_PLANS || SUBSCRIPTION_PLANS;
+  for (const [provider, oldDefault] of Object.entries(LEGACY_DEFAULT_PLANS)) {
+    const key = `${provider}Plan`;
+    const selected = settings[key];
+    if (typeof selected !== 'string' || (legacy && selected === oldDefault) || !Object.hasOwn(catalog[provider], selected)) settings[key] = 'auto';
+  }
+  return settings;
+}
+
 export function loadUserSettings() {
-  const defaults = {
-    claudePlan: 'pro',          // 'pro' | 'team' | 'max5x' | 'max20x'
-    antigravityPlan: 'ultra5x', // 'pro' | 'ultra5x' | 'ultra'
-    gptPlan: 'plus',            // 'plus' | 'team' | 'pro'
-    timezone: 'Asia/Shanghai',  // 'Asia/Shanghai' (东八区) | 'America/New_York' (美东)
-    customClaude5hUsd: null,
-    customAgy5hUsd: null,
-    customGpt5hUsd: null
-  };
+  const defaults = { timezone: 'Asia/Shanghai', customClaude5hUsd: null, customAgy5hUsd: null, customGpt5hUsd: null };
   try {
     if (fs.existsSync(SETTINGS_FILE)) {
-      return { ...defaults, ...JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')) };
+      const { planSettingsVersion, ...stored } = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8'));
+      return normalizePlanSettings({ ...defaults, ...stored }, !planSettingsVersion);
     }
   } catch {}
-  return defaults;
+  return normalizePlanSettings(defaults, false);
 }
 
 export function saveUserSettings(patch) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
-  const current = loadUserSettings();
-  const updated = { ...current, ...patch };
-  fs.writeFileSync(SETTINGS_FILE, JSON.stringify(updated, null, 2), 'utf8');
+  const { planSettingsVersion: _, ...changes } = patch || {};
+  const updated = normalizePlanSettings({ ...loadUserSettings(), ...changes }, false);
+  const tmp = `${SETTINGS_FILE}.tmp.${process.pid}`;
+  fs.writeFileSync(tmp, JSON.stringify({ ...updated, planSettingsVersion: 1 }, null, 2), 'utf8');
+  fs.renameSync(tmp, SETTINGS_FILE);
   return updated;
 }
 
 export function loadLiveQuota() {
   try {
     if (fs.existsSync(LIVE_QUOTA_FILE)) {
-      return { claude: null, antigravity: null, gpt: null, ...JSON.parse(fs.readFileSync(LIVE_QUOTA_FILE, 'utf8')) };
+      const parsed = JSON.parse(fs.readFileSync(LIVE_QUOTA_FILE, 'utf8'));
+      return { claude: null, antigravity: null, ...parsed, gpt: normalizeCodexLiveQuota(parsed?.gpt) };
     }
   } catch {}
   return { claude: null, antigravity: null, gpt: null };
@@ -355,6 +359,37 @@ const WEEKLY_POOL_KEYS = ['claude', 'gpt', 'agy-gemini', 'agy-tp'];
 const SEVEN_D_MS_CONST = 7 * 24 * 3600 * 1000;
 const FIVE_H_MS_CONST = 5 * 3600 * 1000;
 const CLUSTER_TOLERANCE_MS_CONST = 15 * 60 * 1000;
+
+function positiveBudget(value) {
+  const amount = typeof value === 'string' && value.trim() ? Number(value) : value;
+  return Number.isFinite(amount) && amount > 0 ? amount : null;
+}
+
+function rounded(value, places = 1) {
+  return Number.isFinite(value) ? Number(value.toFixed(places)) : null;
+}
+
+function usagePercent(costUsd, budgetUsd) {
+  return budgetUsd > 0 ? Math.min(100, (costUsd / budgetUsd) * 100) : null;
+}
+
+function remainingPercent(used) {
+  return used === null ? null : rounded(Math.max(0, 100 - used));
+}
+
+function planFor(provider, settings, live, account) {
+  const catalog = activePricing.SUBSCRIPTION_PLANS || SUBSCRIPTION_PLANS;
+  return resolveQuotaPlan(provider, catalog[provider], settings[`${provider}Plan`], live, account);
+}
+
+function planStatus({ planId, planName, planSource, detectedPlanName, monthlyPriceUsd }) {
+  return { planId, planName, planSource, detectedPlanName, monthlyPriceUsd };
+}
+
+function roiStats(costUsd, monthlyPriceUsd) {
+  const roi = monthlyPriceUsd > 0 ? costUsd / monthlyPriceUsd : null;
+  return { roiMultiplier: rounded(roi, 2), roiPercentage: roi === null ? null : Math.round(roi * 100) };
+}
 
 function makeEmptyQuotaResets() {
   return {
@@ -383,11 +418,42 @@ export function loadQuotaResets() {
             fiveHourEvents: Array.isArray(rawPools[k].fiveHourEvents) ? rawPools[k].fiveHourEvents : [],
             lastAnchorResetsAt: rawPools[k].lastAnchorResetsAt || null
           };
+          if (k === 'gpt') {
+            const gpt = base.pools.gpt;
+            const mode = gpt.activeOverride?.naturalResetsAt === gpt.observed?.resetsAt ? gpt.activeOverride?.mode : null;
+            const shortWeekly = gpt.observed && codexHistoryWindowKey({ resetMode: mode, ...gpt.observed }) === 'fiveHour';
+            if (shortWeekly) {
+              if (gpt.lastAnchorResetsAt === gpt.observed.resetsAt && gpt.activeOverride?.source !== 'manual') {
+                gpt.lastAnchorResetsAt = null;
+              }
+              gpt.observed = null;
+            }
+            if (gpt.activeOverride?.source === 'auto' && codexWindowKey(gpt.activeOverride.windowMs / 1000) === 'fiveHour') {
+              if (gpt.lastAnchorResetsAt === gpt.activeOverride.naturalResetsAt) gpt.lastAnchorResetsAt = null;
+              gpt.activeOverride = null;
+            }
+            if (gpt.fiveHourObserved && isMisfiledCodexShortObservation(gpt.fiveHourObserved)) gpt.fiveHourObserved = null;
+            gpt.fiveHourEvents = gpt.fiveHourEvents.filter(event => !isMisfiledCodexShortObservation(event));
+          }
         }
       }
     }
   } catch {}
   return base;
+}
+
+function clearConflictingGptAutoOverride(state, weekly, nowMs = Date.now()) {
+  const override = state.activeOverride;
+  if (override?.source !== 'auto' || weekly?.source !== 'codex_wham_api') return false;
+
+  const autoResetMs = parseResetTimestampMs(override.naturalResetsAt);
+  const whamResetMs = parseResetTimestampMs(weekly.resetsAt);
+  if (!(whamResetMs > nowMs && autoResetMs > nowMs &&
+      Math.abs(whamResetMs - autoResetMs) > CLUSTER_TOLERANCE_MS_CONST)) return false;
+
+  state.activeOverride = null;
+  if (parseResetTimestampMs(state.lastAnchorResetsAt) === autoResetMs) state.lastAnchorResetsAt = null;
+  return true;
 }
 
 function saveQuotaResets(state) {
@@ -422,7 +488,7 @@ function sanitizeQuotaHistory(history) {
   for (const k of WEEKLY_POOL_KEYS) {
     const list = Array.isArray(history[k]) ? history[k] : [];
     if (list.length <= 1) continue;
-    list.sort((a, b) => (parseResetTimestampMs(a.resetsAt) || 0) - (parseResetTimestampMs(b.resetsAt) || 0));
+    list.sort((a, b) => (parseResetTimestampMs(a?.resetsAt) || 0) - (parseResetTimestampMs(b?.resetsAt) || 0));
     const cleaned = [];
     for (const item of list) {
       if (!item || !item.resetsAt) {
@@ -458,18 +524,38 @@ function sanitizeQuotaHistory(history) {
   return dirty;
 }
 
+function codexHistoryWindowKey(row) {
+  const specified = codexWindowKey(row?.windowSeconds ?? row?.windowMs / 1000);
+  if (specified || row?.isResetArchive || row?.resetMode || !row?.source?.startsWith?.('codex_')) return specified;
+  return codexWindowKey((parseResetTimestampMs(row.naturalResetsAt || row.resetsAt) - parseResetTimestampMs(row.cycleStartAt)) / 1000);
+}
+
+function isMisfiledCodexShortObservation(item) {
+  const duration = codexWindowKey(item?.windowSeconds ?? item?.windowMs / 1000);
+  if (duration) return duration === 'sevenDay';
+  const resetsAt = parseResetTimestampMs(item?.resetsAt || item?.naturalResetsAt);
+  const asOf = parseResetTimestampMs(item?.asOf || item?.resetAt);
+  return resetsAt - asOf > DAY_MS;
+}
+
 export function loadQuotaHistory() {
   const empty = { claude: [], gpt: [], 'agy-gemini': [], 'agy-tp': [] };
   try {
     if (fs.existsSync(QUOTA_HISTORY_FILE)) {
       const parsed = JSON.parse(fs.readFileSync(QUOTA_HISTORY_FILE, 'utf8'));
       const history = {
+        ...parsed,
         claude: Array.isArray(parsed.claude) ? parsed.claude : [],
         gpt: Array.isArray(parsed.gpt) ? parsed.gpt : [],
         'agy-gemini': Array.isArray(parsed['agy-gemini']) ? parsed['agy-gemini'] : [],
         'agy-tp': Array.isArray(parsed['agy-tp']) ? parsed['agy-tp'] : []
       };
-      if (sanitizeQuotaHistory(history)) {
+      const shortTerm = new Set(history.gpt.filter(row => codexHistoryWindowKey(row) === 'fiveHour'));
+      if (shortTerm.size) {
+        history.gpt = history.gpt.filter(row => !shortTerm.has(row));
+        history.gptShortTerm = (Array.isArray(parsed.gptShortTerm) ? parsed.gptShortTerm : []).concat([...shortTerm]);
+      }
+      if (sanitizeQuotaHistory(history) || shortTerm.size) {
         saveQuotaHistory(history);
       }
       return history;
@@ -479,7 +565,7 @@ export function loadQuotaHistory() {
 }
 
 function upsertQuotaHistoryBucket(list, entry) {
-  if (!entry || !entry.resetsAt || typeof entry.usedPercentage !== 'number') return false;
+  if (!entry?.resetsAt || (!Number.isFinite(entry.usedPercentage) && !entry.isResetArchive)) return false;
   const resetMs = parseResetTimestampMs(entry.resetsAt);
   if (Number.isNaN(resetMs)) return false;
 
@@ -519,22 +605,24 @@ function upsertQuotaHistoryBucket(list, entry) {
   }
 
   if (existing) {
-    const nextUsed = entry.forceReplaceUsedPct
-      ? Number(entry.usedPercentage)
-      : Math.max(Number(existing.usedPercentage || 0), Number(entry.usedPercentage));
+    const percentages = [existing.usedPercentage, entry.usedPercentage].filter(Number.isFinite);
+    const nextUsed = rounded(entry.forceReplaceUsedPct
+      ? entry.usedPercentage
+      : percentages.length ? Math.max(...percentages) : null, 2);
     const nextAsOf =
       entry.asOf && (!existing.asOf || entry.asOf >= existing.asOf) ? entry.asOf : existing.asOf;
     const nextStart = entry.cycleStartAt || existing.cycleStartAt;
     const nextNatural = entry.naturalResetsAt || existing.naturalResetsAt || null;
     const changed =
-      Number(nextUsed.toFixed(2)) !== Number(existing.usedPercentage) ||
+      nextUsed !== existing.usedPercentage ||
       nextAsOf !== existing.asOf ||
       nextStart !== existing.cycleStartAt ||
       (nextNatural && nextNatural !== existing.naturalResetsAt) ||
       Boolean(entry.isResetArchive) !== Boolean(existing.isResetArchive) ||
       (entry.resetMode && entry.resetMode !== existing.resetMode);
     if (!changed) return false;
-    existing.usedPercentage = Number(nextUsed.toFixed(2));
+    existing.usedPercentage = nextUsed;
+    if (entry.windowMs) existing.windowMs = entry.windowMs;
     if (nextStart) existing.cycleStartAt = nextStart;
     if (entry.resetsAt) existing.resetsAt = new Date(resetMs).toISOString();
     if (nextNatural) existing.naturalResetsAt = nextNatural;
@@ -551,7 +639,7 @@ function upsertQuotaHistoryBucket(list, entry) {
   const row = {
     cycleStartAt: entry.cycleStartAt || new Date(resetMs - SEVEN_D_MS_CONST).toISOString(),
     resetsAt: new Date(resetMs).toISOString(),
-    usedPercentage: Number(Number(entry.usedPercentage).toFixed(2)),
+    usedPercentage: rounded(entry.usedPercentage, 2),
     asOf: entry.asOf || new Date().toISOString(),
     source: entry.source || 'official'
   };
@@ -561,6 +649,7 @@ function upsertQuotaHistoryBucket(list, entry) {
   if (entry.resetSource) row.resetSource = entry.resetSource;
   if (entry.resetEventId) row.resetEventId = entry.resetEventId;
   if (entry.id) row.id = entry.id;
+  if (entry.windowMs) row.windowMs = entry.windowMs;
 
   list.push(row);
   list.sort((a, b) => Date.parse(a.resetsAt) - Date.parse(b.resetsAt));
@@ -603,7 +692,8 @@ function sealCycleSegmentToHistory(list, {
   let replacedBackup = null;
   if (openIdx >= 0) {
     replacedBackup = { ...list[openIdx] };
-    const effectiveUsed = Math.max(Number(list[openIdx].usedPercentage || 0), Number(usedPct || 0));
+    const percentages = [list[openIdx].usedPercentage, usedPct].filter(Number.isFinite);
+    const effectiveUsed = percentages.length ? Math.max(...percentages) : null;
     list[openIdx] = {
       ...list[openIdx],
       id: historyId,
@@ -611,7 +701,7 @@ function sealCycleSegmentToHistory(list, {
       cycleStartAt: startIso,
       resetsAt: endIso,
       naturalResetsAt: natIso || list[openIdx].naturalResetsAt || list[openIdx].resetsAt,
-      usedPercentage: Number(effectiveUsed.toFixed(2)),
+      usedPercentage: rounded(effectiveUsed, 2),
       asOf: endIso,
       isResetArchive: true,
       resetMode: mode,
@@ -628,7 +718,7 @@ function sealCycleSegmentToHistory(list, {
     cycleStartAt: startIso,
     resetsAt: endIso,
     naturalResetsAt: natIso,
-    usedPercentage: Number(usedPct || 0),
+    usedPercentage: usedPct,
     asOf: endIso,
     isResetArchive: true,
     resetMode: mode,
@@ -657,12 +747,12 @@ function extractFiveHourSnapshotsFromPayload(platform, payload) {
       });
     }
   } else if (platform === 'gpt' && payload.fiveHour?.resetsAt) {
-    const winMs = Number(payload.fiveHour.windowSeconds || 5 * 3600) * 1000;
+    const winMs = payload.fiveHour.windowSeconds * 1000;
     const rMs = parseResetTimestampMs(payload.fiveHour.resetsAt);
-    if (!Number.isNaN(rMs)) {
+    if (Number.isFinite(rMs) && Number.isFinite(payload.fiveHour.usedPercentage)) {
       out.push({
         poolKey: 'gpt',
-        usedPercentage: typeof payload.fiveHour.usedPercentage === 'number' ? Number(payload.fiveHour.usedPercentage) : 0,
+        usedPercentage: payload.fiveHour.usedPercentage,
         resetsAt: new Date(rMs).toISOString(),
         resetsAtMs: rMs,
         windowMs: winMs,
@@ -726,6 +816,7 @@ function processOfficialFiveHourTransition(resetState, snap) {
   const currAsOfMs = parseResetTimestampMs(snap.asOf) || Date.now();
   const currResetMs = snap.resetsAtMs;
   const currUsed = Number(snap.usedPercentage || 0);
+  if (poolKey === 'gpt' && currAsOfMs < parseResetTimestampMs(prev?.asOf)) return false;
 
   const sameSnapshot =
     prev &&
@@ -778,6 +869,7 @@ function processOfficialFiveHourTransition(resetState, snap) {
   }
 
   poolState.fiveHourObserved = {
+    ...(poolKey === 'gpt' && { windowMs: snap.windowMs }),
     usedPercentage: currUsed,
     resetsAt: snap.resetsAt,
     resetsAtMs: currResetMs,
@@ -806,7 +898,7 @@ function extractPoolSnapshotsFromPayload(platform, payload) {
       source: payload.source || 'claude_oauth_api'
     });
   } else if (platform === 'gpt' && payload.sevenDay?.resetsAt && typeof payload.sevenDay.usedPercentage === 'number') {
-    const winMs = Number(payload.sevenDay.windowSeconds || 7 * 24 * 3600) * 1000;
+    const winMs = payload.sevenDay.windowSeconds * 1000;
     const rMs = parseResetTimestampMs(payload.sevenDay.resetsAt);
     out.push({
       poolKey: 'gpt',
@@ -875,6 +967,14 @@ function processOfficialQuotaTransition(history, resetState, snap) {
   const currResetMs = snap.resetsAtMs;
   const currUsed = Number(snap.usedPercentage);
   const windowMs = snap.windowMs || SEVEN_D_MS_CONST;
+
+  if (poolKey === 'gpt' && currAsOfMs < parseResetTimestampMs(prev?.asOf)) {
+    const isEarlierWindow = currResetMs < parseResetTimestampMs(prev.resetsAt) - CLUSTER_TOLERANCE_MS_CONST;
+    return {
+      historyDirty: isEarlierWindow && upsertQuotaHistoryBucket(list, { ...snap, naturalResetsAt: snap.resetsAt }),
+      resetsDirty: false
+    };
+  }
 
   // If a stale manual override exists, and we now receive a fresher official live snapshot (especially after official global reset),
   // automatically hand back control to official live tracking!
@@ -1070,6 +1170,7 @@ function processOfficialQuotaTransition(history, resetState, snap) {
   }
 
   const upserted = upsertQuotaHistoryBucket(list, {
+    ...(poolKey === 'gpt' && { windowMs }),
     cycleStartAt: effectiveCycleStartIso,
     resetsAt: snap.resetsAt,
     naturalResetsAt: snap.resetsAt,
@@ -1080,6 +1181,7 @@ function processOfficialQuotaTransition(history, resetState, snap) {
   if (upserted) historyDirty = true;
 
   poolState.observed = {
+    ...(poolKey === 'gpt' && { windowMs }),
     usedPercentage: currUsed,
     resetsAt: snap.resetsAt,
     resetsAtMs: currResetMs,
@@ -1094,11 +1196,16 @@ function processOfficialQuotaTransition(history, resetState, snap) {
 
 function archivePlatformQuotaToHistory(history, platform, payload, resetState = null) {
   if (!payload) return { historyDirty: false, resetsDirty: false };
+  if (platform === 'gpt') payload = normalizeCodexLiveQuota(payload);
   const snaps = extractPoolSnapshotsFromPayload(platform, payload);
   const fhSnaps = extractFiveHourSnapshotsFromPayload(platform, payload);
   let historyDirty = false;
   let resetsDirty = false;
   const rs = resetState || loadQuotaResets();
+  if (platform === 'gpt' && payload?.fiveHourAvailable === false && rs.pools.gpt.fiveHourObserved) {
+    rs.pools.gpt.fiveHourObserved = null;
+    resetsDirty = true;
+  }
   for (const s of snaps) {
     const res = processOfficialQuotaTransition(history, rs, s);
     if (res.historyDirty) historyDirty = true;
@@ -1120,7 +1227,7 @@ function archiveLiveQuotaSnapshot(liveQuota, resetState = null) {
   const history = loadQuotaHistory();
   const rs = resetState || loadQuotaResets();
   let historyDirty = false;
-  let resetsDirty = false;
+  let resetsDirty = clearConflictingGptAutoOverride(rs.pools.gpt, liveQuota.gpt?.sevenDay);
   for (const platform of ['claude', 'gpt', 'antigravity']) {
     const res = archivePlatformQuotaToHistory(history, platform, liveQuota[platform], rs);
     if (res.historyDirty) historyDirty = true;
@@ -1135,11 +1242,33 @@ export function saveLiveQuota(platform, payload) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
   const current = loadLiveQuota();
   const prevEntry = current[platform];
+  if (platform === 'gpt' && payload.source === 'codex_wham_api' &&
+      parseResetTimestampMs(payload.syncedAt) < parseResetTimestampMs(prevEntry?.syncedAt)) return current;
   current[platform] = {
     ...current[platform],
     ...payload,
     updatedAt: new Date().toISOString()
   };
+  if (platform === 'gpt') {
+    const windowKeys = ['fiveHour', 'sevenDay'];
+    if (windowKeys.some(key => Object.hasOwn(payload, key) || Object.hasOwn(payload, `${key}Available`))) {
+      const incoming = normalizeCodexLiveQuota(payload);
+      const official = payload.source === 'codex_wham_api';
+      const sameWhamPlan = official && payload.planType && payload.planType === prevEntry?.planType &&
+        payload.accountId === prevEntry?.accountId;
+      for (const key of windowKeys) {
+        const availability = `${key}Available`;
+        const useIncoming = official || (prevEntry?.[availability] !== false &&
+          (incoming[key] || Object.hasOwn(payload, key) && payload[key] == null));
+        current.gpt[key] = useIncoming ? incoming[key] : prevEntry?.[key] ?? null;
+        current.gpt[availability] = useIncoming ? incoming[availability] : prevEntry?.[availability] ?? null;
+        if (sameWhamPlan && incoming[availability] === null && prevEntry[availability] === false) {
+          current.gpt[availability] = false;
+        }
+      }
+    }
+    current.gpt = normalizeCodexLiveQuota(current.gpt);
+  }
   try {
     const tmp = `${LIVE_QUOTA_FILE}.tmp.${process.pid}`;
     fs.writeFileSync(tmp, JSON.stringify(current, null, 2), 'utf8');
@@ -1151,7 +1280,7 @@ export function saveLiveQuota(platform, payload) {
     const history = loadQuotaHistory();
     const rs = loadQuotaResets();
     let historyDirty = false;
-    let resetsDirty = false;
+    let resetsDirty = platform === 'gpt' && clearConflictingGptAutoOverride(rs.pools.gpt, current.gpt?.sevenDay);
     if (prevEntry) {
       const r1 = archivePlatformQuotaToHistory(history, platform, prevEntry, rs);
       if (r1.historyDirty) historyDirty = true;
@@ -2812,28 +2941,17 @@ function parseCodexRolloutJsonl(filePath, stat, fallbackDefaults = {}) {
           promptSeq += 1;
           if (!Number.isNaN(tsMs)) lastTurnStartMs = tsMs;
         }
-        if (p.rate_limits) {
-          const rl = p.rate_limits;
-          const rlTs = tsStr || new Date(stat.mtimeMs).toISOString();
-          const hasValidPrimary = rl.primary && typeof rl.primary.used_percent === 'number';
-          const hasValidSecondary = rl.secondary && typeof rl.secondary.used_percent === 'number';
-          const isCodexBucket = !rl.limit_id || rl.limit_id === 'codex';
-          // Avoid letting secondary/empty buckets (e.g. limit_id: "premium" with null windows) overwrite valid codex limits
-          if (hasValidPrimary || hasValidSecondary) {
-            const prev = latestRateLimits || {};
-            latestRateLimits = {
-              ...prev,
-              ...rl,
-              primary: hasValidPrimary
-                ? { ...rl.primary, _ts: rlTs }
-                : prev.primary || null,
-              secondary: hasValidSecondary
-                ? { ...rl.secondary, _ts: rlTs }
-                : prev.secondary || null,
-              timestamp: rlTs
-            };
-          } else if (isCodexBucket && !latestRateLimits) {
-            latestRateLimits = { ...rl, timestamp: rlTs };
+        const rateLimits = p.rate_limits;
+        if (rateLimits && (!rateLimits.limit_id || rateLimits.limit_id === 'codex')) {
+          const asOf = new Date(Number.isFinite(tsMs) ? tsMs : stat.mtimeMs).toISOString();
+          for (const raw of [rateLimits.primary, rateLimits.secondary]) {
+            const windowSeconds = quotaWindowSeconds((quotaWindowSeconds(raw?.window_minutes) ?? NaN) * 60);
+            const key = codexWindowKey(windowSeconds);
+            if (!key || !Number.isFinite(raw.used_percent) || !Number.isFinite(parseResetTimestampMs(raw.resets_at))) continue;
+            if (!latestRateLimits) latestRateLimits = {};
+            if (!latestRateLimits[key] || Date.parse(asOf) > Date.parse(latestRateLimits[key].asOf)) {
+              latestRateLimits[key] = { windowSeconds, usedPercentage: raw.used_percent, resetsAt: raw.resets_at, asOf };
+            }
           }
         }
         if (p.type === 'token_count' && p.info) {
@@ -3317,6 +3435,7 @@ function scanAllGptSessions({ force = false } = {}) {
 // 3. Official Local Quota Discovery: Claude Desktop `plan-usage-history.json` + `.claude.json`
 function loadClaudeOfficialPlanUsage() {
   let accountInfo = null;
+  let oauthPlan = null;
   const claudeJsonPath = path.join(HOME, '.claude.json');
   if (fs.existsSync(claudeJsonPath)) {
     try {
@@ -3326,10 +3445,17 @@ function loadClaudeOfficialPlanUsage() {
           email: raw.oauthAccount.emailAddress || null,
           orgUuid: raw.oauthAccount.organizationUuid || null,
           organizationType: raw.oauthAccount.organizationType || null, // e.g. 'claude_pro'
-          rateLimitTier: raw.oauthAccount.organizationRateLimitTier || null,
+          rateLimitTier: raw.oauthAccount.organizationRateLimitTier || raw.oauthAccount.rateLimitTier || null,
           subscriptionCreatedAt: raw.oauthAccount.subscriptionCreatedAt || null
         };
       }
+    } catch {}
+  }
+  const oauthPath = path.join(HOME, '.claude', '.credentials.json');
+  if (fs.existsSync(oauthPath)) {
+    try {
+      const oauth = JSON.parse(fs.readFileSync(oauthPath, 'utf8'))?.claudeAiOauth;
+      if (oauth) oauthPlan = { subscriptionType: oauth.subscriptionType, rateLimitTier: oauth.rateLimitTier };
     } catch {}
   }
 
@@ -3370,6 +3496,7 @@ function loadClaudeOfficialPlanUsage() {
           return {
             sourcePath: p,
             accountInfo,
+            oauthPlan,
             samples: validSamples
           };
         }
@@ -3377,7 +3504,7 @@ function loadClaudeOfficialPlanUsage() {
     } catch {}
   }
 
-  return { sourcePath: null, accountInfo, samples: [] };
+  return { sourcePath: null, accountInfo, oauthPlan, samples: [] };
 }
 
 function isProcessAlive(pid) {
@@ -3577,50 +3704,31 @@ async function fetchCodexOfficialQuota({ force = false } = {}) {
       return hasExpiredWindow ? null : cachedCodexOfficialQuota.payload;
     }
     const data = await res.json().catch(() => null);
-    if (!data || !data.rate_limit) {
+    if (!data || typeof data !== 'object') {
       return hasExpiredWindow ? null : cachedCodexOfficialQuota.payload;
     }
 
     const rl = data.rate_limit;
     const syncedIso = new Date(now).toISOString();
-    const toWindowObj = (win, fallbackSeconds) => {
-      if (!win || typeof win.used_percent !== 'number') return null;
-      let resetsAt = null;
-      if (win.reset_at) {
-        const resetMs = parseResetTimestampMs(win.reset_at);
-        if (!Number.isNaN(resetMs)) resetsAt = new Date(resetMs).toISOString();
-      } else if (typeof win.reset_after_seconds === 'number') {
-        resetsAt = new Date(now + win.reset_after_seconds * 1000).toISOString();
-      }
-      return {
-        usedPercentage: Number(win.used_percent),
-        windowSeconds: Number(win.limit_window_seconds || fallbackSeconds),
-        resetsAt,
-        asOf: syncedIso
-      };
-    };
-
     const payload = {
       source: 'codex_wham_api',
       syncedAt: syncedIso,
       email: data.email || authInfo?.email || null,
       accountId: data.account_id || accountId,
-      planType: data.plan_type ? String(data.plan_type).toLowerCase() : authInfo?.planType || null,
-      allowed: rl.allowed ?? null,
-      limitReached: rl.limit_reached ?? null,
-      fiveHour: toWindowObj(rl.primary_window, 18000),
-      sevenDay: toWindowObj(rl.secondary_window, 604800)
+      planType: typeof data.plan_type === 'string' ? data.plan_type : null,
+      allowed: rl?.allowed ?? null,
+      limitReached: rl?.limit_reached ?? null,
+      ...parseWhamWindows(rl, now)
     };
 
-    cachedCodexOfficialQuota.payload = payload;
+    cachedCodexOfficialQuota.payload = saveLiveQuota('gpt', payload).gpt;
     quotaSyncDiagnostics.gpt = {
       status: 'live',
       source: 'codex_wham_api',
-      syncedAt: syncedIso,
-      reason: '已实时读取 Codex 官方 5H / 7D 重置时间'
+      syncedAt: cachedCodexOfficialQuota.payload.syncedAt,
+      reason: '已直连 Codex 官方实时配额与重置周期'
     };
-    saveLiveQuota('gpt', payload);
-    return payload;
+    return cachedCodexOfficialQuota.payload;
   } catch (err) {
     quotaSyncDiagnostics.gpt = {
       status: 'offline',
@@ -3977,13 +4085,14 @@ export async function fetchAntigravityOfficialQuota({ force = false } = {}) {
     }
 
     const syncedIso = new Date(now).toISOString();
+    const plan = us.planStatus?.planInfo || us.planInfo || us.plan || statusData?.planInfo;
     const payload = {
       source: 'language_server_rpc',
       syncedAt: syncedIso,
       lsVersion: auth.lsVersion || null,
       email: us.email || null,
-      userTierId: us.userTier?.id || null,       // e.g. 'g1-ultra-lite-tier'
-      userTierName: us.userTier?.name || null,   // e.g. 'Google AI Ultra'
+      userTierId: us.userTier?.id || plan?.id || null,       // e.g. 'g1-ultra-lite-tier'
+      userTierName: us.userTier?.name || plan?.name || plan?.planName || null,   // e.g. 'Google AI Ultra'
       userTierUpgradeText: us.userTier?.upgradeSubscriptionText || null,
       summaryDescription: summaryData?.response?.description || null,
       fiveHour: gemini5h
@@ -4147,6 +4256,7 @@ function buildWeeklyDailyBreakdown({
   sevenDayUsedPct,
   sevenDayBudgetUsd,
   fiveHourBudgetUsd,
+  fiveHourAvailable = true,
   nowMs,
   startGraceMs = 45 * 1000,
   resetInfo = null
@@ -4161,7 +4271,7 @@ function buildWeeklyDailyBreakdown({
   const effEndMs = sevenDayResetsAtMs || effStartMs + SEVEN_D_MS;
 
   // 1. Reconstruct all discrete 5-hour windows across the recent history up to nowMs
-  const turnsForWindows = sortedTurns.filter(t => t.ts >= effStartMs - FIVE_H_MS);
+  const turnsForWindows = fiveHourAvailable ? sortedTurns.filter(t => t.ts >= effStartMs - FIVE_H_MS) : [];
   const all5hWindows = [];
   let curWin = null;
   for (const t of turnsForWindows) {
@@ -4247,20 +4357,18 @@ function buildWeeklyDailyBreakdown({
 
   // 4. Compute raw weekly quota % per day (calibrated so sum across cycle days equals `sevenDayUsedPct`)
   const totalCycleCostUsd = cycleTurns.reduce((s, t) => s + t.totalCostUsd, 0);
-  const targetWeekUsedPct = Math.max(0, Number(sevenDayUsedPct || 0));
-  const safe7dBudget = Math.max(0.01, Number(sevenDayBudgetUsd || 100));
-  const safe5hBudget = Math.max(0.01, Number(fiveHourBudgetUsd || 20));
+  const targetWeekUsedPct = Number.isFinite(sevenDayUsedPct) ? Math.max(0, sevenDayUsedPct) : null;
 
   let rawPctSum = 0;
   for (const d of dayList) {
     const metrics = sumTurnMetrics(d.turnsList);
     d.metrics = metrics;
-    if (totalCycleCostUsd > 0 && targetWeekUsedPct > 0) {
+    if (totalCycleCostUsd > 0 && targetWeekUsedPct !== null) {
       d.rawWeeklyPct = (metrics.costUsd / totalCycleCostUsd) * targetWeekUsedPct;
     } else {
-      d.rawWeeklyPct = Math.min(100, (metrics.costUsd / safe7dBudget) * 100);
+      d.rawWeeklyPct = usagePercent(metrics.costUsd, sevenDayBudgetUsd);
     }
-    rawPctSum += d.rawWeeklyPct;
+    rawPctSum += d.rawWeeklyPct ?? 0;
   }
 
   // Also count distinct 5h windows active in each day and across the whole 7d cycle
@@ -4271,11 +4379,11 @@ function buildWeeklyDailyBreakdown({
   let cumulativeRawPct = 0;
   const formattedDays = dayList.map(d => {
     const m = d.metrics;
-    const weeklyQuotaPct = Number(d.rawWeeklyPct.toFixed(2));
-    cumulativeRawPct += d.rawWeeklyPct;
-    const cumulativeWeeklyPct = Number(Math.min(100, cumulativeRawPct).toFixed(1));
+    const weeklyQuotaPct = rounded(d.rawWeeklyPct, 2);
+    cumulativeRawPct += d.rawWeeklyPct ?? 0;
+    const cumulativeWeeklyPct = weeklyQuotaPct === null ? null : rounded(Math.min(100, cumulativeRawPct));
     const shareOfUsedPct =
-      rawPctSum > 0 ? Number(((d.rawWeeklyPct / rawPctSum) * 100).toFixed(1)) : 0;
+      weeklyQuotaPct === null ? null : rawPctSum > 0 ? rounded((d.rawWeeklyPct / rawPctSum) * 100) : 0;
 
     // Discrete 5h windows that had turns on this day (within the 7d cycle)
     const dayWindows = [];
@@ -4285,7 +4393,7 @@ function buildWeeklyDailyBreakdown({
       );
       if (turnsInWinOnDay.length > 0) {
         const winCostOnDay = turnsInWinOnDay.reduce((s, t) => s + t.totalCostUsd, 0);
-        const winPctLoad = Math.min(100, Number(((winCostOnDay / safe5hBudget) * 100).toFixed(1)));
+        const winPctLoad = rounded(usagePercent(winCostOnDay, fiveHourBudgetUsd));
         const firstTs = turnsInWinOnDay[0].ts;
         dayWindows.push({
           windowIndex: w.index,
@@ -4300,7 +4408,7 @@ function buildWeeklyDailyBreakdown({
       }
     }
 
-    const fiveHourEquivalent = Number((m.costUsd / safe5hBudget).toFixed(2));
+    const fiveHourEquivalent = fiveHourAvailable && fiveHourBudgetUsd > 0 ? rounded(m.costUsd / fiveHourBudgetUsd, 2) : null;
 
     return {
       date: d.date,
@@ -4312,8 +4420,8 @@ function buildWeeklyDailyBreakdown({
       weeklyQuotaPct,
       cumulativeWeeklyPct,
       shareOfUsedPct,
-      fiveHourWindowsCount: dayWindows.length,
-      fiveHourWindowsStarted: dayWindows.filter(w => w.startedToday).length,
+      fiveHourWindowsCount: fiveHourAvailable ? dayWindows.length : null,
+      fiveHourWindowsStarted: fiveHourAvailable ? dayWindows.filter(w => w.startedToday).length : null,
       fiveHourEquivalent,
       fiveHourWindows: dayWindows,
       turns: m.turns,
@@ -4332,12 +4440,11 @@ function buildWeeklyDailyBreakdown({
     1,
     formattedDays.filter(d => !d.isFuture).length
   );
-  const avgDailyWeeklyPct = Number((targetWeekUsedPct / elapsedDaysCount).toFixed(2));
-  const total5hEquivalents = Number(
-    formattedDays.reduce((s, d) => s + d.fiveHourEquivalent, 0).toFixed(2)
-  );
+  const avgDailyWeeklyPct = targetWeekUsedPct === null ? null : rounded(targetWeekUsedPct / elapsedDaysCount, 2);
+  const total5hEquivalents = fiveHourAvailable && fiveHourBudgetUsd > 0
+    ? rounded(formattedDays.reduce((s, d) => s + d.fiveHourEquivalent, 0), 2) : null;
   const peakDay = formattedDays.reduce(
-    (best, d) => (!best || d.weeklyQuotaPct > best.weeklyQuotaPct ? d : best),
+    (best, d) => (d.weeklyQuotaPct !== null && (!best || d.weeklyQuotaPct > best.weeklyQuotaPct) ? d : best),
     null
   );
 
@@ -4350,14 +4457,15 @@ function buildWeeklyDailyBreakdown({
     resetSource: resetInfo?.source || 'official',
     resetAt: resetInfo?.resetAt || null,
     resetNote: resetInfo?.note || null,
-    totalWeeklyUsedPct: Number(targetWeekUsedPct.toFixed(1)),
-    remainingWeeklyPct: Number(Math.max(0, 100 - targetWeekUsedPct).toFixed(1)),
+    totalWeeklyUsedPct: rounded(targetWeekUsedPct),
+    remainingWeeklyPct: remainingPercent(targetWeekUsedPct),
     activeDaysCount,
     elapsedDaysCount,
     avgDailyWeeklyPct,
-    totalFiveHourWindowsCount: cycle5hWindows.length,
+    totalFiveHourWindowsCount: fiveHourAvailable ? cycle5hWindows.length : null,
     totalFiveHourEquivalents: total5hEquivalents,
-    fiveHourToWeeklyRatio: Number((safe7dBudget / safe5hBudget).toFixed(1)),
+    fiveHourToWeeklyRatio: fiveHourAvailable && sevenDayBudgetUsd > 0 && fiveHourBudgetUsd > 0
+      ? rounded(sevenDayBudgetUsd / fiveHourBudgetUsd) : null,
     peakDay: peakDay && peakDay.turns > 0 ? { date: peakDay.date, shortDate: peakDay.shortDate, weekday: peakDay.weekday, weeklyQuotaPct: peakDay.weeklyQuotaPct } : null,
     days: formattedDays
   };
@@ -4367,7 +4475,7 @@ function historyRecordsToOfficialPastCycles(records = [], sourceFallback = '官�
   const SEVEN_D_MS = 7 * 24 * 3600 * 1000;
   const out = [];
   for (const r of records) {
-    if (!r || !r.resetsAt || typeof r.usedPercentage !== 'number') continue;
+    if (!r?.resetsAt || (!Number.isFinite(r.usedPercentage) && !r.isResetArchive)) continue;
     const endMs = parseResetTimestampMs(r.resetsAt);
     if (Number.isNaN(endMs)) continue;
     const startParsed = r.cycleStartAt ? Date.parse(r.cycleStartAt) : NaN;
@@ -4377,7 +4485,7 @@ function historyRecordsToOfficialPastCycles(records = [], sourceFallback = '官�
       startMs,
       endMs,
       naturalResetsAtMs: Number.isNaN(natResetMs) ? endMs : natResetMs,
-      usedPct: Number(r.usedPercentage),
+      usedPct: Number.isFinite(r.usedPercentage) ? r.usedPercentage : null,
       sourceLabel: r.source || sourceFallback,
       isResetArchive: Boolean(r.isResetArchive),
       resetMode: r.resetMode || 'natural',
@@ -4392,6 +4500,7 @@ function buildWeeklyHistoryCycles({
   currentCycleStartMs,
   sevenDayBudgetUsd,
   fiveHourBudgetUsd,
+  fiveHourAvailable = true,
   officialPastCycles = [],
   nowMs = Date.now(),
   currentResetMode = 'natural'
@@ -4400,8 +4509,6 @@ function buildWeeklyHistoryCycles({
   const SEVEN_D_MS = 7 * 24 * 3600 * 1000;
   const START_GRACE_MS = 45 * 1000;
   const currentStartGrace = currentResetMode !== 'natural' ? 0 : START_GRACE_MS;
-  const safe7dBudget = Math.max(0.01, Number(sevenDayBudgetUsd || 100));
-  const safe5hBudget = Math.max(0.01, Number(fiveHourBudgetUsd || 20));
   const effCurrentStartMs = currentCycleStartMs || nowMs - SEVEN_D_MS;
 
   const pastTurns = sortedTurns.filter(t => t.ts < effCurrentStartMs - currentStartGrace);
@@ -4487,7 +4594,7 @@ function buildWeeklyHistoryCycles({
         naturalResetsAtMs: end,
         isOfficial: false,
         usedPct: null,
-        sourceLabel: '按参考周预算估算',
+        sourceLabel: sevenDayBudgetUsd > 0 ? '按参考周预算估算' : '本地 7D 离散周期推算',
         resetMode: 'natural',
         resetSource: 'estimated',
         isResetArchive: false
@@ -4542,7 +4649,7 @@ function buildWeeklyHistoryCycles({
       }
       return false;
     });
-    if (wt.length === 0 && !w.isOfficial) continue;
+    if (wt.length === 0 && !w.isOfficial && !w.isResetArchive) continue;
 
     wt.sort((a, b) => a.ts - b.ts);
     const metrics = sumTurnMetrics(wt);
@@ -4551,14 +4658,14 @@ function buildWeeklyHistoryCycles({
     let cur5hEndMs = 0;
     for (const t of wt) {
       activeDaySet.add(toLocalDateStr(t.ts));
-      if (!cur5hEndMs || t.ts >= cur5hEndMs) {
+      if (fiveHourAvailable && (!cur5hEndMs || t.ts >= cur5hEndMs)) {
         fiveHourWindowsCount++;
         cur5hEndMs = t.ts + FIVE_H_MS;
       }
     }
 
     const durationDays = Number(Math.max(0.1, (w.endMs - w.startMs) / DAY_MS).toFixed(1));
-    const budgetRatioPct = Number(((metrics.costUsd / safe7dBudget) * 100).toFixed(1));
+    const budgetRatioPct = sevenDayBudgetUsd > 0 ? rounded((metrics.costUsd / sevenDayBudgetUsd) * 100) : null;
     const usedPercentage =
       w.isOfficial && typeof w.usedPct === 'number'
         ? Number(w.usedPct.toFixed(1))
@@ -4578,13 +4685,13 @@ function buildWeeklyHistoryCycles({
       usedPercentage,
       isOfficialQuota: Boolean(w.isOfficial && typeof w.usedPct === 'number'),
       quotaSourceLabel: w.sourceLabel,
-      budgetUsd: Number(safe7dBudget.toFixed(2)),
+      budgetUsd: rounded(sevenDayBudgetUsd, 2),
       budgetRatioPct,
       costUsd: Number(metrics.costUsd.toFixed(2)),
       avgDailyCostUsd: Number((metrics.costUsd / Math.max(1, durationDays)).toFixed(2)),
       activeDaysCount: activeDaySet.size,
-      fiveHourWindowsCount,
-      fiveHourEquivalents: Number((metrics.costUsd / safe5hBudget).toFixed(2)),
+      fiveHourWindowsCount: fiveHourAvailable ? fiveHourWindowsCount : null,
+      fiveHourEquivalents: fiveHourAvailable && fiveHourBudgetUsd > 0 ? rounded(metrics.costUsd / fiveHourBudgetUsd, 2) : null,
       turns: metrics.turns,
       totalTokens: metrics.totalTokens,
       inputTokens: metrics.inputTokens,
@@ -4600,15 +4707,14 @@ function buildWeeklyHistoryCycles({
   const totalCostUsd = Number(cycles.reduce((s, c) => s + c.costUsd, 0).toFixed(2));
   const avgCostUsd = cyclesCount > 0 ? Number((totalCostUsd / cyclesCount).toFixed(2)) : 0;
   const maxCostUsd = cyclesCount > 0 ? Number(Math.max(...cycles.map(c => c.costUsd)).toFixed(2)) : 0;
-  const avgUsedPct =
-    cyclesCount > 0
-      ? Number((cycles.reduce((s, c) => s + c.usedPercentage, 0) / cyclesCount).toFixed(1))
-      : 0;
+  const knownUsage = cycles.filter(c => c.usedPercentage !== null);
+  const avgUsedPct = knownUsage.length
+    ? rounded(knownUsage.reduce((s, c) => s + c.usedPercentage, 0) / knownUsage.length)
+    : cyclesCount === 0 && sevenDayBudgetUsd > 0 ? 0 : null;
   const totalTurns = cycles.reduce((s, c) => s + c.turns, 0);
   const totalTokens = cycles.reduce((s, c) => s + c.totalTokens, 0);
-  const totalFiveHourWindows = cycles.reduce((s, c) => s + c.fiveHourWindowsCount, 0);
-  const avgFiveHourWindows =
-    cyclesCount > 0 ? Number((totalFiveHourWindows / cyclesCount).toFixed(1)) : 0;
+  const totalFiveHourWindows = fiveHourAvailable ? cycles.reduce((s, c) => s + c.fiveHourWindowsCount, 0) : null;
+  const avgFiveHourWindows = fiveHourAvailable ? cyclesCount > 0 ? rounded(totalFiveHourWindows / cyclesCount) : 0 : null;
 
   return {
     cyclesCount,
@@ -4645,16 +4751,13 @@ function resolveWeeklyCycleWithResets({
   baseStartGraceMs = 45 * 1000,
   resetRecord = null,
   sortedTurns = [],
-  defaultBudgetUsd = 100,
+  defaultBudgetUsd = null,
   initialCalibratedBudgetUsd = null,
   minBudgetCost = 2,
   minBudgetPct = 5,
   inCycleSampleResetMs = null
 }) {
-  const safeDefaultBudget = Math.max(0.01, Number(defaultBudgetUsd || 100));
-  let budgetUsd = initialCalibratedBudgetUsd && initialCalibratedBudgetUsd > 0
-    ? initialCalibratedBudgetUsd
-    : safeDefaultBudget;
+  let budgetUsd = positiveBudget(initialCalibratedBudgetUsd) ?? positiveBudget(defaultBudgetUsd);
 
   const ov = resetRecord?.activeOverride || null;
   let effectiveStartMs = baseCycleStartMs;
@@ -4720,7 +4823,7 @@ function resolveWeeklyCycleWithResets({
       finalSourceLabel = `${baseSourceLabel ? baseSourceLabel + ' · ' : ''}${mode === 'in_cycle' ? '周内重置已对齐' : '自然周期已重算'}`;
     } else {
       // Manual override: determine whether official feed has genuinely synced with the reset
-      const snapUsed = Number(ov.snapshotUsedPctAtReset ?? 0);
+      const snapUsed = ov.snapshotUsedPctAtReset;
       const snapResetMs = ov.snapshotResetsAtAtReset ? Date.parse(ov.snapshotResetsAtAtReset) : NaN;
       const officialAsOf = Number.isFinite(baseAsOfMs) ? baseAsOfMs : 0;
 
@@ -4733,13 +4836,13 @@ function resolveWeeklyCycleWithResets({
         if (sameNat && typeof baseUsedPct === 'number') {
           if (snapUsed >= 5 && (baseUsedPct <= 1 || snapUsed - baseUsedPct >= 15) && officialAsOf >= ovResetMs - 60_000) {
             officialSynced = true;
-          } else if (snapUsed <= 1 && officialAsOf > ovResetMs + 2_000) {
+          } else if (Number.isFinite(snapUsed) && snapUsed <= 1 && officialAsOf > ovResetMs + 2_000) {
             officialSynced = true;
           }
         }
       } else if (mode === 'recalculate') {
         if (
-          baseIsOfficial &&
+          baseIsOfficial && Number.isFinite(baseUsedPct) &&
           Number.isFinite(baseResetsAtMs) &&
           baseResetsAtMs > nowMs &&
           officialAsOf > ovResetMs + 5_000 &&
@@ -4810,13 +4913,13 @@ function resolveWeeklyCycleWithResets({
       typeof baseNativeRemPct === 'number'
         ? baseNativeRemPct
         : Math.round(Math.max(0, 100 - finalUsedPct));
-    if (allowBudgetCalibration && finalUsedExact >= minBudgetPct && stats7d.costUsd >= minBudgetCost) {
+    if (budgetUsd !== null && allowBudgetCalibration && finalUsedExact >= minBudgetPct && stats7d.costUsd >= minBudgetCost) {
       budgetUsd = Number((stats7d.costUsd / (finalUsedExact / 100)).toFixed(2));
     }
   } else {
-    finalUsedPct = Math.min(100, (stats7d.costUsd / budgetUsd) * 100);
-    finalUsedExact = Number(finalUsedPct.toFixed(2));
-    finalNativeRemPct = Math.round(Math.max(0, 100 - finalUsedPct));
+    finalUsedPct = usagePercent(stats7d.costUsd, budgetUsd);
+    finalUsedExact = rounded(finalUsedPct, 2);
+    finalNativeRemPct = finalUsedPct === null ? null : Math.round(Math.max(0, 100 - finalUsedPct));
   }
 
   // Count how many in-cycle resets occurred within this natural cycle
@@ -4877,21 +4980,15 @@ function resolveWeeklyCycleWithResets({
 }
 
 // Reconcile any active overrides that have reached their naturalResetsAt boundary
-function reconcileExpiredQuotaResets(nowMs, turnsByPool, settings, liveQuota) {
+function reconcileExpiredQuotaResets(nowMs, turnsByPool, settings, liveQuota, {
+  claudeOfficialHistory, codexAuthInfo, pools = WEEKLY_POOL_KEYS
+} = {}) {
   const rs = loadQuotaResets();
   const history = loadQuotaHistory();
-  let resetsDirty = false;
+  let resetsDirty = pools.includes('gpt') && clearConflictingGptAutoOverride(rs.pools.gpt, liveQuota.gpt?.sevenDay, nowMs);
   let historyDirty = false;
 
-  const planCatalog = activePricing.SUBSCRIPTION_PLANS || SUBSCRIPTION_PLANS;
-  const defaultBudgets = {
-    claude: (planCatalog.claude?.[settings.claudePlan || 'pro'] || planCatalog.claude.pro).sevenDayBudgetUsd,
-    gpt: (planCatalog.gpt?.[settings.gptPlan || 'plus'] || planCatalog.gpt.plus).sevenDayBudgetUsd,
-    'agy-gemini': (planCatalog.antigravity?.[settings.antigravityPlan || 'ultra5x'] || Object.values(planCatalog.antigravity)[0]).sevenDayBudgetUsd,
-    'agy-tp': (planCatalog.antigravity?.[settings.antigravityPlan || 'ultra5x'] || Object.values(planCatalog.antigravity)[0]).thirdParty7dBudgetUsd || 31.1
-  };
-
-  for (const poolKey of WEEKLY_POOL_KEYS) {
+  for (const poolKey of pools) {
     const pState = rs.pools[poolKey];
     const ov = pState?.activeOverride;
     if (!ov || !ov.naturalResetsAt) continue;
@@ -4903,8 +5000,11 @@ function reconcileExpiredQuotaResets(nowMs, turnsByPool, settings, liveQuota) {
     // Override period has naturally expired! Archive that post-reset segment if it had turns or non-zero usage
     const turns = (turnsByPool[poolKey] || []).filter(t => t.ts >= startMs && t.ts < natEndMs);
     const cost = turns.reduce((s, t) => s + t.totalCostUsd, 0);
-    const budget = Math.max(0.01, Number(defaultBudgets[poolKey] || 100));
-    let finalUsedPct = Math.min(100, (cost / budget) * 100);
+    const provider = poolKey.startsWith('agy-') ? 'antigravity' : poolKey;
+    const account = provider === 'claude' ? claudeOfficialHistory : provider === 'gpt' ? codexAuthInfo : null;
+    const plan = planFor(provider, settings, liveQuota[provider], account);
+    const budget = poolKey === 'agy-tp' ? plan.thirdParty7dBudgetUsd : plan.sevenDayBudgetUsd;
+    let finalUsedPct = usagePercent(cost, budget);
 
     // Check if liveQuota still holds a matching snapshot for that expired window
     const liveSnaps =
@@ -4915,7 +5015,7 @@ function reconcileExpiredQuotaResets(nowMs, turnsByPool, settings, liveQuota) {
         : extractPoolSnapshotsFromPayload('antigravity', liveQuota.antigravity).filter(s => s.poolKey === poolKey);
     const matchingLive = liveSnaps.find(s => Math.abs(s.resetsAtMs - natEndMs) <= CLUSTER_TOLERANCE_MS_CONST);
     if (matchingLive && typeof matchingLive.usedPercentage === 'number' && (ov.source === 'auto' || matchingLive.usedPercentage < Number(ov.snapshotUsedPctAtReset ?? 100))) {
-      finalUsedPct = Math.max(finalUsedPct, matchingLive.usedPercentage);
+      finalUsedPct = Math.max(finalUsedPct ?? 0, matchingLive.usedPercentage);
     }
 
     if (turns.length > 0 || finalUsedPct > 0) {
@@ -4923,7 +5023,7 @@ function reconcileExpiredQuotaResets(nowMs, turnsByPool, settings, liveQuota) {
         archiveStartMs: startMs,
         archiveEndMs: natEndMs,
         naturalResetsAtMs: natEndMs,
-        usedPct: Number(finalUsedPct.toFixed(1)),
+        usedPct: rounded(finalUsedPct),
         mode: ov.mode === 'recalculate' ? 'recalculate' : 'in_cycle',
         resetSource: ov.source || 'manual',
         eventId: `${ov.eventId}_end`,
@@ -5055,12 +5155,10 @@ function computeClaudeQuota(allTurns, settings, liveQuotaEntry, officialHistory,
   }
   sortedTurns.sort((a, b) => a.ts - b.ts);
 
-  const planCatalog = (activePricing.SUBSCRIPTION_PLANS || SUBSCRIPTION_PLANS).claude;
-  const selectedPlanKey = settings.claudePlan || 'pro';
-  const plan = planCatalog[selectedPlanKey] || planCatalog.pro;
-
-  let fiveHourBudgetUsd = settings.customClaude5hUsd || plan.fiveHourBudgetUsd;
-  let calibrated7dBudgetUsd = plan.sevenDayBudgetUsd;
+  const plan = planFor('claude', settings, liveQuotaEntry, officialHistory);
+  const customBudget = positiveBudget(settings.customClaude5hUsd);
+  let fiveHourBudgetUsd = customBudget ?? positiveBudget(plan.fiveHourBudgetUsd);
+  let calibrated7dBudgetUsd = positiveBudget(plan.sevenDayBudgetUsd);
 
   const samples = officialHistory?.samples || [];
   let isOfficialLiveQuota = false;
@@ -5080,7 +5178,7 @@ function computeClaudeQuota(allTurns, settings, liveQuotaEntry, officialHistory,
   // Step A: Use Claude Desktop official `plan-usage-history.json` if available
   if (samples.length > 0) {
     // 1. Calibrate 5-hour equivalent USD budget from historical 5h ramps (0% -> >=25%)
-    if (!settings.customClaude5hUsd) {
+    if (fiveHourBudgetUsd !== null && customBudget === null) {
       const rampBudgets = [];
       let rampStartMs = null;
       for (let i = 1; i < samples.length; i++) {
@@ -5143,7 +5241,7 @@ function computeClaudeQuota(allTurns, settings, liveQuotaEntry, officialHistory,
       const costAtSample7d = sortedTurns
         .filter(t => t.ts >= baseCycle7dStartMs && t.ts <= latestSample.t)
         .reduce((s, t) => s + t.totalCostUsd, 0);
-      if (latestSample.u.sd >= 8 && costAtSample7d > 5) {
+      if (calibrated7dBudgetUsd !== null && latestSample.u.sd >= 8 && costAtSample7d > 5) {
         calibrated7dBudgetUsd = Number((costAtSample7d / (latestSample.u.sd / 100)).toFixed(2));
       }
       const deltaCostAfter7d = sortedTurns
@@ -5151,7 +5249,7 @@ function computeClaudeQuota(allTurns, settings, liveQuotaEntry, officialHistory,
         .reduce((s, t) => s + t.totalCostUsd, 0);
       base7dUsedPct = Math.min(
         100,
-        latestSample.u.sd + (deltaCostAfter7d / calibrated7dBudgetUsd) * 100
+        latestSample.u.sd + (usagePercent(deltaCostAfter7d, calibrated7dBudgetUsd) ?? 0)
       );
       base7dAsOfMs = latestSample.t;
       base7dIsOfficial = true;
@@ -5179,7 +5277,7 @@ function computeClaudeQuota(allTurns, settings, liveQuotaEntry, officialHistory,
     if (atResetSample.u.fh === 0) {
       const turnsAfterZero = sortedTurns.filter(t => t.ts >= atResetSample.t);
       cycle5hStartMs = turnsAfterZero[0]?.ts || null;
-    } else {
+    } else if (fiveHourBudgetUsd !== null && Number.isFinite(atResetSample.u.fh)) {
       const prevSampleT = samples[start5hIdx - 1]?.t || atResetSample.t - 15 * 60 * 1000;
       const targetInitialCost = (atResetSample.u.fh / 100) * fiveHourBudgetUsd;
       const intervalTurns = sortedTurns.filter(t => t.ts > prevSampleT && t.ts <= atResetSample.t);
@@ -5191,6 +5289,8 @@ function computeClaudeQuota(allTurns, settings, liveQuotaEntry, officialHistory,
         if (accCost >= targetInitialCost * 1.35) break;
       }
       cycle5hStartMs = chosenStart;
+    } else if (Number.isFinite(atResetSample.u.fh)) {
+      cycle5hStartMs = atResetSample.t;
     }
 
     if (cycle5hStartMs && nowMs < cycle5hStartMs + FIVE_H_MS) {
@@ -5201,7 +5301,7 @@ function computeClaudeQuota(allTurns, settings, liveQuotaEntry, officialHistory,
           .reduce((s, t) => s + t.totalCostUsd, 0);
         fiveHourUsedPct = Math.min(
           100,
-          latestSample.u.fh + (deltaCostAfter5h / fiveHourBudgetUsd) * 100
+          latestSample.u.fh + (usagePercent(deltaCostAfter5h, fiveHourBudgetUsd) ?? 0)
         );
         isOfficialLiveQuota = true;
       }
@@ -5311,11 +5411,11 @@ function computeClaudeQuota(allTurns, settings, liveQuotaEntry, officialHistory,
   const stats5h = sumTurnMetrics(turns5h);
   const stats30d = sumTurnMetrics(turns30d);
 
-  if (!settings.customClaude5hUsd && isOfficialLiveQuota && typeof fiveHourUsedPct === 'number' && fiveHourUsedPct >= 15 && stats5h.costUsd > 2) {
+  if (fiveHourBudgetUsd !== null && customBudget === null && isOfficialLiveQuota && fiveHourUsedPct >= 15 && stats5h.costUsd > 2) {
     fiveHourBudgetUsd = Number((stats5h.costUsd / (fiveHourUsedPct / 100)).toFixed(2));
   }
   if (fiveHourUsedPct === null) {
-    fiveHourUsedPct = Math.min(100, (stats5h.costUsd / fiveHourBudgetUsd) * 100);
+    fiveHourUsedPct = usagePercent(stats5h.costUsd, fiveHourBudgetUsd);
   }
 
   // Step D: Resolve active reset overrides (in_cycle vs recalculate) and compute 7d metrics
@@ -5345,8 +5445,6 @@ function computeClaudeQuota(allTurns, settings, liveQuotaEntry, officialHistory,
   const sevenDayBudgetUsd = resolved7d.sevenDayBudgetUsd;
   const stats7d = resolved7d.stats7d;
   quotaSourceLabel = resolved7d.quotaSourceLabel || quotaSourceLabel;
-
-  const roiMultiplier = plan.monthlyPriceUsd > 0 ? stats30d.costUsd / plan.monthlyPriceUsd : 0;
 
   const dailyBreakdown = buildWeeklyDailyBreakdown({
     sortedTurns,
@@ -5414,7 +5512,7 @@ function computeClaudeQuota(allTurns, settings, liveQuotaEntry, officialHistory,
     const deltaCost = sortedTurns
       .filter(t => t.ts > lastSample.t && t.ts < segEndMs)
       .reduce((s, t) => s + t.totalCostUsd, 0);
-    const usedPct = Math.min(100, lastSample.u.sd + (deltaCost / Math.max(1, sevenDayBudgetUsd)) * 100);
+    const usedPct = Math.min(100, lastSample.u.sd + (usagePercent(deltaCost, sevenDayBudgetUsd) ?? 0));
 
     const isSegInCycle = nextSeg && segEndMs - segStartMs < SEVEN_D_MS - 3 * 3600 * 1000;
     claudeOfficialPastCycles.push({
@@ -5458,19 +5556,17 @@ function computeClaudeQuota(allTurns, settings, liveQuotaEntry, officialHistory,
 
   return {
     platform: 'claude',
-    planId: plan.id,
-    planName: plan.name,
-    monthlyPriceUsd: plan.monthlyPriceUsd,
-    fiveHourBudgetUsd: Number(fiveHourBudgetUsd.toFixed(2)),
-    sevenDayBudgetUsd: Number(sevenDayBudgetUsd.toFixed(2)),
+    ...planStatus(plan),
+    fiveHourBudgetUsd: rounded(fiveHourBudgetUsd, 2),
+    sevenDayBudgetUsd: rounded(sevenDayBudgetUsd, 2),
     isOfficialLiveQuota: isOfficialLiveQuota || resolved7d.isOfficialPctActive,
     quotaSourceLabel,
     accountEmail: officialHistory?.accountInfo?.email || null,
     syncDiagnostic: quotaSyncDiagnostics.claude,
     fiveHour: {
       ...stats5h,
-      usedPercentage: Number(fiveHourUsedPct.toFixed(1)),
-      remainingPercentage: Number(Math.max(0, 100 - fiveHourUsedPct).toFixed(1)),
+      usedPercentage: rounded(fiveHourUsedPct),
+      remainingPercentage: remainingPercent(fiveHourUsedPct),
       cycleStartAt: new Date(cycle5hStartMs).toISOString(),
       resetsAt: fiveHourResetsAtMs ? new Date(fiveHourResetsAtMs).toISOString() : null,
       resetSource: claude5hSource,
@@ -5484,8 +5580,8 @@ function computeClaudeQuota(allTurns, settings, liveQuotaEntry, officialHistory,
     },
     sevenDay: {
       ...stats7d,
-      usedPercentage: Number(sevenDayUsedPct.toFixed(1)),
-      remainingPercentage: Number(Math.max(0, 100 - sevenDayUsedPct).toFixed(1)),
+      usedPercentage: rounded(sevenDayUsedPct),
+      remainingPercentage: remainingPercent(sevenDayUsedPct),
       cycleStartAt: new Date(cycle7dStartMs).toISOString(),
       resetsAt: sevenDayResetsAtMs ? new Date(sevenDayResetsAtMs).toISOString() : null,
       resetSource: claude7dSource,
@@ -5502,8 +5598,7 @@ function computeClaudeQuota(allTurns, settings, liveQuotaEntry, officialHistory,
     },
     thirtyDay: {
       ...stats30d,
-      roiMultiplier: Number(roiMultiplier.toFixed(2)),
-      roiPercentage: Math.round(roiMultiplier * 100)
+      ...roiStats(stats30d.costUsd, plan.monthlyPriceUsd)
     }
   };
 }
@@ -5532,18 +5627,10 @@ function computeAntigravityQuota(allTurns, settings, liveQuotaEntry, quotaHistor
   const geminiTurns = subscriptionTurns.filter(t => !isThirdPartyModel(t.model));
   const thirdPartyTurns = subscriptionTurns.filter(t => isThirdPartyModel(t.model));
 
-  const planCatalog = (activePricing.SUBSCRIPTION_PLANS || SUBSCRIPTION_PLANS).antigravity;
-  let selectedPlanKey = settings.antigravityPlan || 'ultra5x';
-  if (
-    liveQuotaEntry?.userTierId === 'g1-ultra-lite-tier' &&
-    selectedPlanKey === 'ultra'
-  ) {
-    selectedPlanKey = 'ultra5x';
-  }
-  const plan = planCatalog[selectedPlanKey] || planCatalog.ultra5x || Object.values(planCatalog)[0];
-
-  let fiveHourBudgetUsd = settings.customAgy5hUsd || plan.fiveHourBudgetUsd;
-  let thirdParty5hBudgetUsd = plan.thirdParty5hBudgetUsd || 15.6;
+  const plan = planFor('antigravity', settings, liveQuotaEntry);
+  const customBudget = positiveBudget(settings.customAgy5hUsd);
+  let fiveHourBudgetUsd = customBudget ?? positiveBudget(plan.fiveHourBudgetUsd);
+  let thirdParty5hBudgetUsd = positiveBudget(plan.thirdParty5hBudgetUsd);
 
   let isOfficialLiveQuota = false;
   let quotaSourceLabel = '离散 5h/7d 周期测算 · brain/*/transcript.jsonl';
@@ -5614,7 +5701,7 @@ function computeAntigravityQuota(allTurns, settings, liveQuotaEntry, quotaHistor
   const stats30d = sumTurnMetrics(turns30d);
 
   if (
-    !settings.customAgy5hUsd &&
+    fiveHourBudgetUsd !== null && customBudget === null &&
     isOfficialLiveQuota &&
     fiveHourUsedExact >= 3 &&
     stats5h.costUsd >= 0.5
@@ -5622,8 +5709,8 @@ function computeAntigravityQuota(allTurns, settings, liveQuotaEntry, quotaHistor
     fiveHourBudgetUsd = Number((stats5h.costUsd / (fiveHourUsedExact / 100)).toFixed(2));
   }
   if (fiveHourUsedPct === null) {
-    fiveHourUsedPct = Math.min(100, (stats5h.costUsd / fiveHourBudgetUsd) * 100);
-    fiveHourNativeRemPct = Math.round(Math.max(0, 100 - fiveHourUsedPct));
+    fiveHourUsedPct = usagePercent(stats5h.costUsd, fiveHourBudgetUsd);
+    fiveHourNativeRemPct = fiveHourUsedPct === null ? null : Math.round(Math.max(0, 100 - fiveHourUsedPct));
   }
 
   const gemResolved = resolveWeeklyCycleWithResets({
@@ -5714,12 +5801,12 @@ function computeAntigravityQuota(allTurns, settings, liveQuotaEntry, quotaHistor
   const tpTurns5h = thirdPartyTurns.filter(t => t.ts >= tp5hStartMs - START_GRACE_MS);
   const tpStats5h = sumTurnMetrics(tpTurns5h);
 
-  if (tp5hUsedExact >= 0.1 && tpStats5h.costUsd >= 0.01) {
+  if (thirdParty5hBudgetUsd !== null && tp5hUsedExact >= 0.1 && tpStats5h.costUsd >= 0.01) {
     thirdParty5hBudgetUsd = Number((tpStats5h.costUsd / (tp5hUsedExact / 100)).toFixed(2));
   }
   if (tp5hUsedPct === null) {
-    tp5hUsedPct = Math.min(100, (tpStats5h.costUsd / thirdParty5hBudgetUsd) * 100);
-    tp5hNativeRemPct = Math.round(Math.max(0, 100 - tp5hUsedPct));
+    tp5hUsedPct = usagePercent(tpStats5h.costUsd, thirdParty5hBudgetUsd);
+    tp5hNativeRemPct = tp5hUsedPct === null ? null : Math.round(Math.max(0, 100 - tp5hUsedPct));
   }
 
   const tpResolved = resolveWeeklyCycleWithResets({
@@ -5737,7 +5824,7 @@ function computeAntigravityQuota(allTurns, settings, liveQuotaEntry, quotaHistor
     baseStartGraceMs: START_GRACE_MS,
     resetRecord: quotaResetsMap['agy-tp'] || null,
     sortedTurns: thirdPartyTurns,
-    defaultBudgetUsd: plan.thirdParty7dBudgetUsd || 31.1,
+    defaultBudgetUsd: plan.thirdParty7dBudgetUsd,
     minBudgetCost: 0.01,
     minBudgetPct: 0.05
   });
@@ -5748,8 +5835,6 @@ function computeAntigravityQuota(allTurns, settings, liveQuotaEntry, quotaHistor
   const tp7dNativeRemPct = tpResolved.sevenDayNativeRemPct;
   const thirdParty7dBudgetUsd = tpResolved.sevenDayBudgetUsd;
   const tpStats7d = tpResolved.stats7d;
-
-  const roiMultiplier = plan.monthlyPriceUsd > 0 ? stats30d.costUsd / plan.monthlyPriceUsd : 0;
 
   const geminiDailyBreakdown = buildWeeklyDailyBreakdown({
     sortedTurns: geminiTurns,
@@ -5837,13 +5922,11 @@ function computeAntigravityQuota(allTurns, settings, liveQuotaEntry, quotaHistor
 
   return {
     platform: 'antigravity',
-    planId: plan.id,
-    planName: plan.name,
-    monthlyPriceUsd: plan.monthlyPriceUsd,
-    fiveHourBudgetUsd: Number(fiveHourBudgetUsd.toFixed(2)),
-    sevenDayBudgetUsd: Number(sevenDayBudgetUsd.toFixed(2)),
-    thirdParty5hBudgetUsd: Number(thirdParty5hBudgetUsd.toFixed(2)),
-    thirdParty7dBudgetUsd: Number(thirdParty7dBudgetUsd.toFixed(2)),
+    ...planStatus(plan),
+    fiveHourBudgetUsd: rounded(fiveHourBudgetUsd, 2),
+    sevenDayBudgetUsd: rounded(sevenDayBudgetUsd, 2),
+    thirdParty5hBudgetUsd: rounded(thirdParty5hBudgetUsd, 2),
+    thirdParty7dBudgetUsd: rounded(thirdParty7dBudgetUsd, 2),
     isOfficialLiveQuota,
     quotaSourceLabel,
     accountEmail: liveQuotaEntry?.email || null,
@@ -5851,8 +5934,8 @@ function computeAntigravityQuota(allTurns, settings, liveQuotaEntry, quotaHistor
     pools: liveQuotaEntry?.pools || null,
     fiveHour: {
       ...stats5h,
-      usedPercentage: Number(fiveHourUsedPct.toFixed(1)),
-      remainingPercentage: Number(Math.max(0, 100 - fiveHourUsedPct).toFixed(1)),
+      usedPercentage: rounded(fiveHourUsedPct),
+      remainingPercentage: remainingPercent(fiveHourUsedPct),
       nativeRemainingPct: fiveHourNativeRemPct,
       cycleStartAt: new Date(cycle5hStartMs).toISOString(),
       resetsAt: fiveHourResetsAtMs ? new Date(fiveHourResetsAtMs).toISOString() : null,
@@ -5865,8 +5948,8 @@ function computeAntigravityQuota(allTurns, settings, liveQuotaEntry, quotaHistor
     },
     sevenDay: {
       ...stats7d,
-      usedPercentage: Number(sevenDayUsedPct.toFixed(1)),
-      remainingPercentage: Number(Math.max(0, 100 - sevenDayUsedPct).toFixed(1)),
+      usedPercentage: rounded(sevenDayUsedPct),
+      remainingPercentage: remainingPercent(sevenDayUsedPct),
       nativeRemainingPct: sevenDayNativeRemPct,
       cycleStartAt: new Date(cycle7dStartMs).toISOString(),
       resetsAt: sevenDayResetsAtMs ? new Date(sevenDayResetsAtMs).toISOString() : null,
@@ -5884,13 +5967,13 @@ function computeAntigravityQuota(allTurns, settings, liveQuotaEntry, quotaHistor
     thirdParty: {
       groupName: 'Claude and GPT models',
       modelsLabel: 'Claude Opus 5.5 · Claude Sonnet 5.5 · GPT-OSS 120B',
-      fiveHourBudgetUsd: Number(thirdParty5hBudgetUsd.toFixed(2)),
-      sevenDayBudgetUsd: Number(thirdParty7dBudgetUsd.toFixed(2)),
+      fiveHourBudgetUsd: rounded(thirdParty5hBudgetUsd, 2),
+      sevenDayBudgetUsd: rounded(thirdParty7dBudgetUsd, 2),
       quotaSourceLabel: tpResolved.quotaSourceLabel,
       fiveHour: {
         ...tpStats5h,
-        usedPercentage: Number(tp5hUsedPct.toFixed(1)),
-        remainingPercentage: Number(Math.max(0, 100 - tp5hUsedPct).toFixed(1)),
+        usedPercentage: rounded(tp5hUsedPct),
+        remainingPercentage: remainingPercent(tp5hUsedPct),
         nativeRemainingPct: tp5hNativeRemPct,
         cycleStartAt: new Date(tp5hStartMs).toISOString(),
         resetsAt: tp5hResetsAtMs ? new Date(tp5hResetsAtMs).toISOString() : null,
@@ -5904,8 +5987,8 @@ function computeAntigravityQuota(allTurns, settings, liveQuotaEntry, quotaHistor
       },
       sevenDay: {
         ...tpStats7d,
-        usedPercentage: Number(tp7dUsedPct.toFixed(1)),
-        remainingPercentage: Number(Math.max(0, 100 - tp7dUsedPct).toFixed(1)),
+        usedPercentage: rounded(tp7dUsedPct),
+        remainingPercentage: remainingPercent(tp7dUsedPct),
         nativeRemainingPct: tp7dNativeRemPct,
         cycleStartAt: new Date(tp7dStartMs).toISOString(),
         resetsAt: tp7dResetsAtMs ? new Date(tp7dResetsAtMs).toISOString() : null,
@@ -5922,8 +6005,7 @@ function computeAntigravityQuota(allTurns, settings, liveQuotaEntry, quotaHistor
     },
     thirtyDay: {
       ...stats30d,
-      roiMultiplier: Number(roiMultiplier.toFixed(2)),
-      roiPercentage: Math.round(roiMultiplier * 100)
+      ...roiStats(stats30d.costUsd, plan.monthlyPriceUsd)
     },
     externalApi: {
       fiveHour: extStats5h,
@@ -5935,207 +6017,106 @@ function computeAntigravityQuota(allTurns, settings, liveQuotaEntry, quotaHistor
 
 function computeGptQuota(allTurns, settings, liveQuotaEntry, codexAuthInfo, latestRolloutRateLimits = null, gptHistoryInputs = {}) {
   const nowMs = Date.now();
-  const FIVE_H_MS = 5 * 3600 * 1000;
-  const SEVEN_D_MS = 7 * 24 * 3600 * 1000;
-  const THIRTY_D_MS = 30 * 24 * 3600 * 1000;
+  const START_GRACE_MS = 45_000;
+  const sortedTurns = allTurns.filter(t => {
+    if (t.ts === undefined) t.ts = t._ts ?? Date.parse(t.timestamp);
+    return Number.isFinite(t.ts);
+  }).sort((a, b) => a.ts - b.ts);
 
-  const sortedTurns = [];
-  for (let i = 0; i < allTurns.length; i++) {
-    const t = allTurns[i];
-    if (t.ts === undefined) t.ts = t._ts !== undefined ? t._ts : Date.parse(t.timestamp);
-    if (!Number.isNaN(t.ts)) sortedTurns.push(t);
-  }
-  sortedTurns.sort((a, b) => a.ts - b.ts);
+  const plan = planFor('gpt', settings, liveQuotaEntry, codexAuthInfo);
+  const fiveHourAvailable = liveQuotaEntry?.fiveHourAvailable !== false;
+  const sevenDayAvailable = liveQuotaEntry?.sevenDayAvailable !== false;
+  const customBudget = positiveBudget(settings.customGpt5hUsd);
+  let fiveHourBudgetUsd = fiveHourAvailable ? customBudget ?? positiveBudget(plan.fiveHourBudgetUsd) : null;
 
-  const planCatalog = (activePricing.SUBSCRIPTION_PLANS || SUBSCRIPTION_PLANS).gpt;
-  const autoPlanKey =
-    codexAuthInfo?.planType && planCatalog[codexAuthInfo.planType]
-      ? codexAuthInfo.planType
-      : null;
-  const selectedPlanKey = settings.gptPlan || autoPlanKey || 'plus';
-  const plan = planCatalog[selectedPlanKey] || planCatalog.plus;
-
-  let fiveHourBudgetUsd = settings.customGpt5hUsd || plan.fiveHourBudgetUsd;
-
-  let isOfficialLiveQuota = false;
-  let quotaSourceLabel = codexAuthInfo?.email
-    ? `已识别 ChatGPT ${(codexAuthInfo.planType || plan.id).toUpperCase()} 账号 · 5h/7d 周期测算`
-    : '离散 5h/7d 周期测算 · Codex 本地日志';
-
-  let cycle5hStartMs = null;
-  let fiveHourResetsAtMs = null;
-  let fiveHourUsedPct = null;
-
-  let base7dStartMs = null;
-  let base7dResetsAtMs = null;
-  let base7dUsedPct = null;
-  let base7dAsOfMs = null;
-  let base7dIsOfficial = false;
-  let base7dWindowMs = SEVEN_D_MS;
-
-  const applyActiveWindow = (usedPct, resetsAtVal, windowMs) => {
-    const resetMs = parseResetTimestampMs(resetsAtVal);
-    if (Number.isNaN(resetMs) || resetMs <= nowMs) return null;
-    return {
-      resetsAtMs: resetMs,
-      cycleStartMs: resetMs - windowMs,
-      usedPct: typeof usedPct === 'number' ? Number(usedPct) : null
-    };
-  };
-
-  // Step A: Use rollout rate_limits if present & still active
-  if (latestRolloutRateLimits) {
-    const primary = latestRolloutRateLimits.primary;
-    const secondary = latestRolloutRateLimits.secondary;
-    const w5h = primary
-      ? applyActiveWindow(
-          primary.used_percent,
-          primary.resets_at,
-          primary.window_minutes ? Number(primary.window_minutes) * 60_000 : FIVE_H_MS
-        )
-      : null;
-    if (w5h && w5h.usedPct !== null) {
-      fiveHourResetsAtMs = w5h.resetsAtMs;
-      cycle5hStartMs = w5h.cycleStartMs;
-      fiveHourUsedPct = w5h.usedPct;
-      isOfficialLiveQuota = true;
-      quotaSourceLabel = '已直连 Codex 官方实时配额与重置周期';
+  function activeWindow(window, asOf, source) {
+    if (!window) return null;
+    const windowMs = window.windowSeconds * 1000;
+    const resetMs = parseResetTimestampMs(window.resetsAt);
+    const asOfMs = parseResetTimestampMs(asOf) || nowMs;
+    if (Number.isFinite(resetMs)) {
+      if (resetMs <= nowMs || !Number.isFinite(new Date(resetMs - windowMs).getTime())) return null;
+      return { ...window, windowMs, resetMs, asOfMs, asOf, source };
     }
-    const secWinMs = secondary?.window_minutes ? Number(secondary.window_minutes) * 60_000 : SEVEN_D_MS;
-    const w7d = secondary
-      ? applyActiveWindow(secondary.used_percent, secondary.resets_at, secWinMs)
-      : null;
-    if (w7d && w7d.usedPct !== null) {
-      base7dResetsAtMs = w7d.resetsAtMs;
-      base7dStartMs = w7d.cycleStartMs;
-      base7dUsedPct = w7d.usedPct;
-      base7dWindowMs = secWinMs;
-      base7dAsOfMs = secondary._ts ? Date.parse(secondary._ts) : nowMs;
-      base7dIsOfficial = true;
-      isOfficialLiveQuota = true;
+    // A fresh WHAM response can report usage when a reset time is absent.
+    if (source === 'codex_wham_api' && asOf && nowMs - asOfMs < 25_000 && Number.isFinite(window.usedPercentage)) {
+      return { ...window, windowMs, resetMs: null, asOfMs, asOf, source };
     }
+    return null;
   }
 
-  // Step B: Override with live_quota.json (`gpt`) from official Codex API or Hook if active & fresher
-  const isWhamApi = liveQuotaEntry?.source === 'codex_wham_api';
-  const liveUpdatedAt = liveQuotaEntry?.updatedAt || '';
-  const live5h = liveQuotaEntry?.fiveHour
-    ? applyActiveWindow(
-        liveQuotaEntry.fiveHour.usedPercentage,
-        liveQuotaEntry.fiveHour.resetsAt,
-        liveQuotaEntry.fiveHour.windowSeconds
-          ? Number(liveQuotaEntry.fiveHour.windowSeconds) * 1000
-          : FIVE_H_MS
-      )
-    : null;
-  if (live5h && (isWhamApi || fiveHourUsedPct === null || liveUpdatedAt >= (latestRolloutRateLimits?.primary?._ts || ''))) {
-    fiveHourResetsAtMs = live5h.resetsAtMs;
-    cycle5hStartMs = live5h.cycleStartMs;
-    if (live5h.usedPct !== null) {
-      fiveHourUsedPct = live5h.usedPct;
-      isOfficialLiveQuota = true;
-    }
-  } else if (isWhamApi && !live5h && liveQuotaEntry.allowed === true && liveUpdatedAt > (latestRolloutRateLimits?.primary?._ts || '')) {
-    fiveHourResetsAtMs = null;
-    cycle5hStartMs = null;
-    fiveHourUsedPct = 0;
-    isOfficialLiveQuota = true;
+  function selectWindow(key) {
+    const live = liveQuotaEntry?.[key];
+    const liveActive = activeWindow(
+      live, live?.asOf || liveQuotaEntry?.syncedAt || liveQuotaEntry?.updatedAt, live?.source || liveQuotaEntry?.source || 'hook'
+    );
+    const rollout = latestRolloutRateLimits?.[key];
+    const rolloutActive = activeWindow(rollout, rollout?.asOf, 'rollout');
+    if (liveActive?.source === 'codex_wham_api' || !rolloutActive ||
+        (liveActive && liveActive.asOfMs >= rolloutActive.asOfMs)) return liveActive;
+    return rolloutActive;
   }
 
-  const live7dWinMs = liveQuotaEntry?.sevenDay?.windowSeconds
-    ? Number(liveQuotaEntry.sevenDay.windowSeconds) * 1000
-    : SEVEN_D_MS;
-  const live7d = liveQuotaEntry?.sevenDay
-    ? applyActiveWindow(liveQuotaEntry.sevenDay.usedPercentage, liveQuotaEntry.sevenDay.resetsAt, live7dWinMs)
-    : null;
-  if (live7d && (isWhamApi || base7dUsedPct === null || liveUpdatedAt >= (latestRolloutRateLimits?.secondary?._ts || ''))) {
-    base7dResetsAtMs = live7d.resetsAtMs;
-    base7dStartMs = live7d.cycleStartMs;
-    base7dWindowMs = live7dWinMs;
-    if (live7d.usedPct !== null) {
-      base7dUsedPct = live7d.usedPct;
-      base7dAsOfMs = parseResetTimestampMs(liveQuotaEntry.sevenDay?.asOf || liveUpdatedAt) || nowMs;
-      base7dIsOfficial = true;
-      isOfficialLiveQuota = true;
-    }
-  } else if (!live7d && !base7dResetsAtMs && liveQuotaEntry?.sevenDay?.resetsAt) {
-    // Expired official natural reset time: keep natural weekly cadence aligned by stepping forward
-    const rawRMs = parseResetTimestampMs(liveQuotaEntry.sevenDay.resetsAt);
-    if (!Number.isNaN(rawRMs)) {
-      let stepped = rawRMs;
-      while (nowMs >= stepped) stepped += live7dWinMs;
-      base7dResetsAtMs = stepped;
-      base7dStartMs = stepped - live7dWinMs;
-      base7dWindowMs = live7dWinMs;
-    }
-  }
+  const short = fiveHourAvailable ? selectWindow('fiveHour') : null;
+  const weekly = sevenDayAvailable ? selectWindow('sevenDay') : null;
+  const hasWham = short?.source === 'codex_wham_api' || weekly?.source === 'codex_wham_api';
 
-  if (isWhamApi && (live5h || live7d)) {
-    const syncTs = liveQuotaEntry.sevenDay?.asOf || liveQuotaEntry.updatedAt || new Date(nowMs).toISOString();
-    quotaSourceLabel = `已直连 Codex 官方实时配额 (同步于 ${toLocalHMS(syncTs)} ${getTzLabel()}) · 周期已对齐`;
-  } else if (!isWhamApi && (live5h || live7d)) {
+  let quotaSourceLabel = '离散 5h/7d 周期测算 · Codex 本地日志';
+  if (hasWham) {
+    const syncTs = weekly?.source === 'codex_wham_api' ? weekly.asOf : short?.asOf;
+    quotaSourceLabel = '已直连 Codex 官方实时配额 (同步于 ' + toLocalHMS(syncTs) + ' ' + getTzLabel() + ') · 周期已对齐';
+  } else if ([short, weekly].some(w => w && w.source !== 'rollout')) {
     quotaSourceLabel = '已直连 Codex Hook 实时配额与重置周期';
+  } else if (short || weekly) {
+    quotaSourceLabel = '已直连 Codex 官方实时配额与重置周期';
   }
 
-  // Step C: Fallback to discrete 5h / 7d cycle windows
-  if (!cycle5hStartMs) {
-    const discrete5h = findDiscreteCycleWindow(sortedTurns, FIVE_H_MS, nowMs);
-    cycle5hStartMs = discrete5h.cycleStartMs;
-    fiveHourResetsAtMs = discrete5h.resetsAtMs;
+  const discrete5h = fiveHourAvailable && !short?.resetMs
+    ? findDiscreteCycleWindow(sortedTurns, short?.windowMs || FIVE_H_MS_CONST, nowMs)
+    : null;
+  const cycle5hStartMs = short?.resetMs ? short.resetMs - short.windowMs : discrete5h?.cycleStartMs ?? nowMs - FIVE_H_MS_CONST;
+  const fiveHourResetsAtMs = short ? short.resetMs : discrete5h?.resetsAtMs;
+  const stats5h = sumTurnMetrics(sortedTurns.filter(t => t.ts >= cycle5hStartMs - START_GRACE_MS));
+  const stats30d = sumTurnMetrics(sortedTurns.filter(t => t.ts >= nowMs - 30 * DAY_MS));
+  const official5hPct = short?.usedPercentage ?? null;
+  if (fiveHourBudgetUsd !== null && customBudget === null && official5hPct >= 10 && stats5h.costUsd >= 1) {
+    fiveHourBudgetUsd = positiveBudget(rounded(stats5h.costUsd / (official5hPct / 100), 2));
   }
-  if (!base7dStartMs) {
-    const discrete7d = findDiscreteCycleWindow(sortedTurns, base7dWindowMs, nowMs);
-    base7dStartMs = discrete7d.cycleStartMs;
-    base7dResetsAtMs = discrete7d.resetsAtMs;
-  }
+  const fiveHourUsedPct = fiveHourAvailable ? official5hPct ?? usagePercent(stats5h.costUsd, fiveHourBudgetUsd) : null;
 
-  const START_GRACE_MS = 45 * 1000;
-  const turns5h = sortedTurns.filter(t => t.ts >= cycle5hStartMs - START_GRACE_MS);
-  const turns30d = sortedTurns.filter(t => t.ts >= nowMs - THIRTY_D_MS);
-  const stats5h = sumTurnMetrics(turns5h);
-  const stats30d = sumTurnMetrics(turns30d);
-
-  if (
-    !settings.customGpt5hUsd &&
-    isOfficialLiveQuota &&
-    typeof fiveHourUsedPct === 'number' &&
-    fiveHourUsedPct >= 10 &&
-    stats5h.costUsd >= 1
-  ) {
-    fiveHourBudgetUsd = Number((stats5h.costUsd / (fiveHourUsedPct / 100)).toFixed(2));
+  const cachedWeekly = liveQuotaEntry?.sevenDay;
+  const cachedResetMs = parseResetTimestampMs(cachedWeekly?.resetsAt);
+  const base7dWindowMs = weekly?.windowMs || (cachedWeekly && cachedWeekly.windowSeconds * 1000) || SEVEN_D_MS_CONST;
+  let base7dResetsAtMs = weekly?.resetMs ?? null;
+  if (!weekly && sevenDayAvailable && cachedResetMs <= nowMs) {
+    // An expired observation can anchor the cadence, but cannot supply this cycle's percentage.
+    const steppedResetMs = cachedResetMs + (Math.floor((nowMs - cachedResetMs) / base7dWindowMs) + 1) * base7dWindowMs;
+    if (Number.isFinite(new Date(steppedResetMs).getTime())) base7dResetsAtMs = steppedResetMs;
   }
-  if (fiveHourUsedPct === null) {
-    fiveHourUsedPct = Math.min(100, (stats5h.costUsd / fiveHourBudgetUsd) * 100);
-  }
+  const discrete7d = base7dResetsAtMs === null ? findDiscreteCycleWindow(sortedTurns, base7dWindowMs, nowMs) : null;
+  const base7dStartMs = base7dResetsAtMs === null ? discrete7d.cycleStartMs : base7dResetsAtMs - base7dWindowMs;
+  if (!weekly && sevenDayAvailable && base7dResetsAtMs === null) base7dResetsAtMs = discrete7d.resetsAtMs;
 
-  // Step D: Resolve active reset overrides (in_cycle vs recalculate) and compute 7d metrics
   const gptResolved = resolveWeeklyCycleWithResets({
     poolKey: 'gpt',
     nowMs,
     windowMs: base7dWindowMs,
     baseCycleStartMs: base7dStartMs,
     baseResetsAtMs: base7dResetsAtMs,
-    baseUsedPct: base7dUsedPct,
-    baseAsOfMs: base7dAsOfMs,
-    baseIsOfficial: base7dIsOfficial,
+    baseUsedPct: weekly?.usedPercentage ?? null,
+    baseAsOfMs: weekly?.asOfMs,
+    baseIsOfficial: Boolean(weekly),
     baseSourceLabel: quotaSourceLabel,
     baseStartGraceMs: START_GRACE_MS,
-    resetRecord: gptHistoryInputs.quotaResetRecord || null,
+    resetRecord: sevenDayAvailable ? gptHistoryInputs.quotaResetRecord : null,
     sortedTurns,
-    defaultBudgetUsd: plan.sevenDayBudgetUsd,
-    minBudgetCost: 2,
-    minBudgetPct: 5
+    defaultBudgetUsd: sevenDayAvailable ? plan.sevenDayBudgetUsd : null
   });
 
-  const cycle7dStartMs = gptResolved.cycle7dStartMs;
-  const sevenDayResetsAtMs = gptResolved.sevenDayResetsAtMs;
-  const sevenDayUsedPct = gptResolved.sevenDayUsedPct;
-  const sevenDayBudgetUsd = gptResolved.sevenDayBudgetUsd;
-  const stats7d = gptResolved.stats7d;
+  const {
+    cycle7dStartMs, sevenDayResetsAtMs, sevenDayUsedPct, sevenDayBudgetUsd, stats7d, resetInfo
+  } = gptResolved;
   quotaSourceLabel = gptResolved.quotaSourceLabel || quotaSourceLabel;
-
-  const roiMultiplier = plan.monthlyPriceUsd > 0 ? stats30d.costUsd / plan.monthlyPriceUsd : 0;
-
   const dailyBreakdown = buildWeeklyDailyBreakdown({
     sortedTurns,
     cycle7dStartMs,
@@ -6143,50 +6124,30 @@ function computeGptQuota(allTurns, settings, liveQuotaEntry, codexAuthInfo, late
     sevenDayUsedPct,
     sevenDayBudgetUsd,
     fiveHourBudgetUsd,
+    fiveHourAvailable,
     nowMs,
     startGraceMs: gptResolved.startGraceMs,
-    resetInfo: gptResolved.resetInfo
+    resetInfo
   });
 
   const gptOfficialPastCycles = historyRecordsToOfficialPastCycles(
     gptHistoryInputs.quotaHistoryRecords || [],
     'Codex OAuth 官方记录'
   );
-  if (liveQuotaEntry?.sevenDay?.resetsAt && typeof liveQuotaEntry.sevenDay.usedPercentage === 'number') {
-    const grMs = parseResetTimestampMs(liveQuotaEntry.sevenDay.resetsAt);
-    if (!Number.isNaN(grMs) && grMs <= cycle7dStartMs + 15 * 60_000) {
-      const winMs = liveQuotaEntry.sevenDay.windowSeconds
-        ? Number(liveQuotaEntry.sevenDay.windowSeconds) * 1000
-        : SEVEN_D_MS;
-      gptOfficialPastCycles.push({
-        startMs: grMs - winMs,
-        endMs: grMs,
-        naturalResetsAtMs: grMs,
-        usedPct: Number(liveQuotaEntry.sevenDay.usedPercentage),
-        sourceLabel: 'Codex OAuth 官方记录',
-        isResetArchive: false,
-        resetMode: 'natural',
-        resetSource: 'official'
-      });
-    }
+  function addPastWeeklyWindow(window, sourceLabel) {
+    const endMs = parseResetTimestampMs(window?.resetsAt);
+    if (!Number.isFinite(endMs) || !Number.isFinite(window.usedPercentage)) return;
+    if (endMs > cycle7dStartMs + CLUSTER_TOLERANCE_MS_CONST) return;
+    const startMs = endMs - window.windowSeconds * 1000;
+    if (!Number.isFinite(new Date(startMs).getTime())) return;
+    gptOfficialPastCycles.push({
+      startMs, endMs, naturalResetsAtMs: endMs, usedPct: window.usedPercentage, sourceLabel,
+      isResetArchive: false, resetMode: 'natural', resetSource: 'official'
+    });
   }
-  for (const sec of gptHistoryInputs.rolloutSecondaries || []) {
-    if (!sec || typeof sec.used_percent !== 'number' || !sec.resets_at) continue;
-    const endMs = parseResetTimestampMs(sec.resets_at);
-    if (Number.isNaN(endMs)) continue;
-    if (endMs <= cycle7dStartMs + 15 * 60_000 && (!sevenDayResetsAtMs || endMs < sevenDayResetsAtMs - 3600_000)) {
-      const winMs = sec.window_minutes ? Number(sec.window_minutes) * 60_000 : SEVEN_D_MS;
-      gptOfficialPastCycles.push({
-        startMs: endMs - winMs,
-        endMs,
-        naturalResetsAtMs: endMs,
-        usedPct: Number(sec.used_percent),
-        sourceLabel: 'Codex 会话官方配额记录',
-        isResetArchive: false,
-        resetMode: 'natural',
-        resetSource: 'official'
-      });
-    }
+  addPastWeeklyWindow(cachedWeekly, 'Codex OAuth 官方记录');
+  for (const window of gptHistoryInputs.rolloutWeeklies || []) {
+    addPastWeeklyWindow(window, 'Codex 会话官方配额记录');
   }
 
   const weeklyHistory = buildWeeklyHistoryCycles({
@@ -6194,58 +6155,60 @@ function computeGptQuota(allTurns, settings, liveQuotaEntry, codexAuthInfo, late
     currentCycleStartMs: cycle7dStartMs,
     sevenDayBudgetUsd,
     fiveHourBudgetUsd,
+    fiveHourAvailable,
     officialPastCycles: gptOfficialPastCycles,
     nowMs,
-    currentResetMode: gptResolved.resetInfo.mode
+    currentResetMode: resetInfo.mode
   });
+
+  function activeWindowLabel(window) {
+    if (window.source === 'rollout') return 'Codex 会话官方 rate_limits 直连';
+    if (window.source === 'codex_wham_api') return 'Codex 官方 WHAM API 实时直连';
+    return '已直连 Codex Hook 实时配额与重置周期';
+  }
+  const shortLabel = short ? activeWindowLabel(short) : '本地 5H 离散窗口推算';
+  const weeklyLabel = weekly ? activeWindowLabel(weekly)
+    : Number.isFinite(cachedResetMs) ? 'Codex 官方周期顺延对齐' : '本地 7D 离散周期推算';
 
   return {
     platform: 'gpt',
-    planId: plan.id,
-    planName: plan.name,
-    monthlyPriceUsd: plan.monthlyPriceUsd,
-    fiveHourBudgetUsd: Number(fiveHourBudgetUsd.toFixed(2)),
-    sevenDayBudgetUsd: Number(sevenDayBudgetUsd.toFixed(2)),
-    isOfficialLiveQuota: isOfficialLiveQuota || gptResolved.isOfficialPctActive,
+    ...planStatus(plan),
+    fiveHourBudgetUsd: rounded(fiveHourBudgetUsd, 2),
+    sevenDayBudgetUsd: rounded(sevenDayBudgetUsd, 2),
+    isOfficialLiveQuota: Boolean(short || weekly || !fiveHourAvailable || !sevenDayAvailable),
     quotaSourceLabel,
     accountEmail: codexAuthInfo?.email || null,
     subscriptionUntil: codexAuthInfo?.subscriptionUntil || null,
     syncDiagnostic: quotaSyncDiagnostics.gpt,
     fiveHour: {
       ...stats5h,
-      usedPercentage: Number(fiveHourUsedPct.toFixed(1)),
-      remainingPercentage: Number(Math.max(0, 100 - fiveHourUsedPct).toFixed(1)),
-      cycleStartAt: new Date(cycle5hStartMs).toISOString(),
-      resetsAt: fiveHourResetsAtMs ? new Date(fiveHourResetsAtMs).toISOString() : null,
-      resetSource: live5h || latestRolloutRateLimits?.primary ? 'official_live' : 'estimated',
-      resetSourceLabel: live5h
-        ? 'Codex 官方 WHAM API 实时直连'
-        : latestRolloutRateLimits?.primary
-        ? 'Codex 会话官方 rate_limits 直连'
-        : '本地 5H 离散窗口推算',
-      syncedAt: liveQuotaEntry?.syncedAt || liveQuotaEntry?.fiveHour?.asOf || liveQuotaEntry?.updatedAt || null
+      available: fiveHourAvailable,
+      usedPercentage: rounded(fiveHourUsedPct),
+      remainingPercentage: remainingPercent(fiveHourUsedPct),
+      cycleStartAt: fiveHourAvailable ? new Date(cycle5hStartMs).toISOString() : null,
+      resetsAt: fiveHourAvailable && fiveHourResetsAtMs ? new Date(fiveHourResetsAtMs).toISOString() : null,
+      resetSource: !fiveHourAvailable ? 'unavailable' : short ? 'official_live' : 'estimated',
+      resetSourceLabel: fiveHourAvailable ? shortLabel : null,
+      syncedAt: short?.asOf ?? null
     },
     sevenDay: {
       ...stats7d,
-      usedPercentage: Number(sevenDayUsedPct.toFixed(1)),
-      remainingPercentage: Number(Math.max(0, 100 - sevenDayUsedPct).toFixed(1)),
-      cycleStartAt: new Date(cycle7dStartMs).toISOString(),
-      resetsAt: sevenDayResetsAtMs ? new Date(sevenDayResetsAtMs).toISOString() : null,
-      resetSource: gptResolved.isOfficialPctActive ? 'official_live' : liveQuotaEntry?.sevenDay?.resetsAt ? 'official_cached' : 'estimated',
-      resetSourceLabel: gptResolved.isOfficialPctActive
-        ? 'Codex 官方 WHAM API 实时直连'
-        : liveQuotaEntry?.sevenDay?.resetsAt
-        ? 'Codex 官方周期顺延对齐'
-        : '本地 7D 离散周期推算',
-      syncedAt: liveQuotaEntry?.syncedAt || liveQuotaEntry?.sevenDay?.asOf || liveQuotaEntry?.updatedAt || null,
-      resetInfo: gptResolved.resetInfo,
+      available: sevenDayAvailable,
+      usedPercentage: rounded(sevenDayUsedPct),
+      remainingPercentage: remainingPercent(sevenDayUsedPct),
+      cycleStartAt: sevenDayAvailable ? new Date(cycle7dStartMs).toISOString() : null,
+      resetsAt: sevenDayAvailable && sevenDayResetsAtMs ? new Date(sevenDayResetsAtMs).toISOString() : null,
+      resetSource: !sevenDayAvailable ? 'unavailable'
+        : gptResolved.isOfficialPctActive ? 'official_live' : Number.isFinite(cachedResetMs) ? 'official_cached' : 'estimated',
+      resetSourceLabel: sevenDayAvailable ? weeklyLabel : null,
+      syncedAt: sevenDayAvailable ? weekly?.asOf || cachedWeekly?.asOf || liveQuotaEntry?.updatedAt || null : null,
+      resetInfo,
       dailyBreakdown,
       weeklyHistory
     },
     thirtyDay: {
       ...stats30d,
-      roiMultiplier: Number(roiMultiplier.toFixed(2)),
-      roiPercentage: Math.round(roiMultiplier * 100)
+      ...roiStats(stats30d.costUsd, plan.monthlyPriceUsd)
     }
   };
 }
@@ -6547,35 +6510,19 @@ function buildTurnsByPoolMap(allClaudeTurns, allAgyTurns, allGptTurns) {
 }
 
 function extractGptRolloutRateLimits(gptSessions) {
-  let latestGptPrimary = null;
-  let latestGptSecondary = null;
-  const gptSecondarySnapshots = [];
+  const latestGptRateLimits = {};
+  const gptWeeklySnapshots = [];
   for (const s of gptSessions) {
     const rl = s.latestRateLimits;
     if (!rl) continue;
-    if (rl.primary && typeof rl.primary.used_percent === 'number') {
-      const pTs = rl.primary._ts || rl.timestamp || '';
-      if (!latestGptPrimary || pTs > (latestGptPrimary._ts || '')) {
-        latestGptPrimary = { ...rl.primary, _ts: pTs };
-      }
-    }
-    if (rl.secondary && typeof rl.secondary.used_percent === 'number') {
-      const sTs = rl.secondary._ts || rl.timestamp || '';
-      gptSecondarySnapshots.push({ ...rl.secondary, _ts: sTs });
-      if (!latestGptSecondary || sTs > (latestGptSecondary._ts || '')) {
-        latestGptSecondary = { ...rl.secondary, _ts: sTs };
-      }
+    if (rl.sevenDay) gptWeeklySnapshots.push(rl.sevenDay);
+    for (const key of ['fiveHour', 'sevenDay']) {
+      const candidate = rl[key];
+      const previous = latestGptRateLimits[key];
+      if (candidate && (!previous || Date.parse(candidate.asOf) > Date.parse(previous.asOf))) latestGptRateLimits[key] = candidate;
     }
   }
-  const latestGptRateLimits =
-    latestGptPrimary || latestGptSecondary
-      ? {
-          primary: latestGptPrimary,
-          secondary: latestGptSecondary,
-          timestamp: [latestGptPrimary?._ts, latestGptSecondary?._ts].filter(Boolean).sort().at(-1) || ''
-        }
-      : null;
-  return { latestGptRateLimits, gptSecondarySnapshots };
+  return { latestGptRateLimits, gptWeeklySnapshots };
 }
 
 function refreshSessionsTurnCosts(sessions) {
@@ -6588,8 +6535,9 @@ function refreshSessionsTurnCosts(sessions) {
   }
 }
 
-export function getQuotaResetsState() {
+export function getQuotaResetsState(liveQuota = loadLiveQuota()) {
   const rs = loadQuotaResets();
+  clearConflictingGptAutoOverride(rs.pools.gpt, liveQuota.gpt?.sevenDay);
   const out = {};
   for (const k of WEEKLY_POOL_KEYS) {
     const p = rs.pools[k] || {
@@ -6600,17 +6548,18 @@ export function getQuotaResetsState() {
       fiveHourEvents: [],
       lastAnchorResetsAt: null
     };
+    const shortAvailable = k !== 'gpt' || liveQuota.gpt?.fiveHourAvailable !== false;
     const combinedEvents = [
       ...(p.events || []).map(e => ({ ...e, window: e.window || '7d' })),
-      ...(p.fiveHourEvents || []).map(e => ({ ...e, window: '5h' }))
+      ...(shortAvailable ? p.fiveHourEvents.map(e => ({ ...e, window: '5h' })) : [])
     ]
       .sort((a, b) => String(b.resetAt || b.createdAt || '').localeCompare(String(a.resetAt || a.createdAt || '')))
       .slice(0, 20);
     out[k] = {
       activeOverride: p.activeOverride || null,
       lastAnchorResetsAt: p.lastAnchorResetsAt || null,
-      observed: p.observed || null,
-      fiveHourObserved: p.fiveHourObserved || null,
+      observed: k === 'gpt' && liveQuota.gpt?.sevenDayAvailable === false ? null : p.observed || null,
+      fiveHourObserved: shortAvailable ? p.fiveHourObserved : null,
       events: combinedEvents
     };
   }
@@ -6645,7 +6594,7 @@ export async function syncOfficialQuotasNow({ pool = 'all', clearStaleManual = t
       if (rs.pools[pk]?.activeOverride?.source === 'manual') {
         const hasFreshOfficial =
           (pk === 'claude' && liveQuota.claude?.sevenDay?.resetsAt) ||
-          (pk === 'gpt' && liveQuota.gpt?.sevenDay?.resetsAt) ||
+          (pk === 'gpt' && quotaSyncDiagnostics.gpt.status === 'live' && parseResetTimestampMs(liveQuota.gpt?.sevenDay?.resetsAt) > Date.now()) ||
           (pk === 'agy-gemini' && liveQuota.antigravity?.pools?.geminiWeekly?.resetsAt) ||
           (pk === 'agy-tp' && liveQuota.antigravity?.pools?.claudeWeekly?.resetsAt);
         if (hasFreshOfficial) {
@@ -6710,18 +6659,19 @@ export async function triggerManualQuotaReset({ pool, mode, resetAt = null, note
   const allGptTurns = gptSessions.flatMap(s => s.turns);
   const turnsByPool = buildTurnsByPoolMap(allClaudeTurns, allAgyTurns, allGptTurns);
 
-  const reconciled = reconcileExpiredQuotaResets(nowMs, turnsByPool, settings, liveQuota);
+  const claudeOfficialHistory = pool === 'claude' ? loadClaudeOfficialPlanUsage() : null;
+  const codexAuthInfo = pool === 'gpt' ? loadCodexAuthInfo() : null;
+  const reconciled = reconcileExpiredQuotaResets(nowMs, turnsByPool, settings, liveQuota, {
+    claudeOfficialHistory, codexAuthInfo, pools: [pool]
+  });
   quotaResets = reconciled.quotaResets;
   quotaHistory = reconciled.quotaHistory;
 
-  const claudeOfficialHistory = pool === 'claude' ? loadClaudeOfficialPlanUsage() : null;
-  const codexAuthInfo = pool === 'gpt' ? loadCodexAuthInfo() : null;
-  const { latestGptRateLimits, gptSecondarySnapshots } =
-    pool === 'gpt' ? extractGptRolloutRateLimits(gptSessions) : { latestGptRateLimits: null, gptSecondarySnapshots: [] };
+  const { latestGptRateLimits, gptWeeklySnapshots } = extractGptRolloutRateLimits(gptSessions);
 
   let currentQuota = null;
   let currentSevenDay = null;
-  let currentBudgetUsd = 100;
+  let currentBudgetUsd = null;
   let liveSnap = null;
   let windowMs = SEVEN_D_MS_CONST;
 
@@ -6732,7 +6682,7 @@ export async function triggerManualQuotaReset({ pool, mode, resetAt = null, note
     liveSnap = extractPoolSnapshotsFromPayload('claude', liveQuota.claude)[0] || null;
   } else if (pool === 'gpt') {
     currentQuota = computeGptQuota(allGptTurns, settings, liveQuota.gpt, codexAuthInfo, latestGptRateLimits, {
-      rolloutSecondaries: gptSecondarySnapshots,
+      rolloutWeeklies: gptWeeklySnapshots,
       quotaHistoryRecords: quotaHistory.gpt,
       quotaResetRecord: quotaResets.pools.gpt
     });
@@ -6785,7 +6735,7 @@ export async function triggerManualQuotaReset({ pool, mode, resetAt = null, note
   const archiveUsedPct =
     Math.abs(nowMs - resetAtMs) <= 120_000 && typeof currentSevenDay?.usedPercentage === 'number'
       ? Number(currentSevenDay.usedPercentage)
-      : Number(Math.min(100, (archiveCostUsd / Math.max(0.01, currentBudgetUsd)) * 100).toFixed(1));
+      : rounded(usagePercent(archiveCostUsd, currentBudgetUsd));
 
   const eventId = `rst_man_${pool}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
   const resetAtIso = new Date(resetAtMs).toISOString();
@@ -6869,7 +6819,7 @@ export async function triggerManualQuotaReset({ pool, mode, resetAt = null, note
     updatedQuota = computeClaudeQuota(allClaudeTurns, settings, liveQuota.claude, claudeOfficialHistory, quotaHistory.claude, quotaResets.pools.claude);
   } else if (pool === 'gpt') {
     updatedQuota = computeGptQuota(allGptTurns, settings, liveQuota.gpt, codexAuthInfo, latestGptRateLimits, {
-      rolloutSecondaries: gptSecondarySnapshots,
+      rolloutWeeklies: gptWeeklySnapshots,
       quotaHistoryRecords: quotaHistory.gpt,
       quotaResetRecord: quotaResets.pools.gpt
     });
@@ -6966,10 +6916,17 @@ function raceWithBudget(promise, budgetMs) {
   ]);
 }
 
+function quotaSettingsSignature(settings) {
+  return JSON.stringify([
+    settings.claudePlan, settings.antigravityPlan, settings.gptPlan,
+    settings.customClaude5hUsd, settings.customAgy5hUsd, settings.customGpt5hUsd
+  ]);
+}
+
 export async function getDashboardSnapshot({ days = 30, tz = null, force = false } = {}) {
   const settings = loadUserSettings();
   const normTz = normalizeTimezoneId(tz || settings.timezone || 'Asia/Shanghai');
-  const inflightKey = `${days}|${normTz}|${force ? '1' : '0'}`;
+  const inflightKey = `${days}|${normTz}|${force ? '1' : '0'}|${quotaSettingsSignature(settings)}`;
   if (inFlightSnapshots.has(inflightKey)) {
     return inFlightSnapshots.get(inflightKey);
   }
@@ -7057,8 +7014,12 @@ async function computeDashboardSnapshotInternal({ days = 30, tz = 'Asia/Shanghai
   }
   const sessionsSig = `${ENGINE_VERSION}|${allSessions.length}|${allClaudeTurns.length}|${allAgyTurns.length}|${allGptTurns.length}|${maxLastTs}`;
   const liveSig = `${liveQuota.antigravity?.updatedAt || ''}|${liveQuota.claude?.updatedAt || ''}|${liveQuota.gpt?.updatedAt || ''}`;
-  const settingsSig = `${settings.claudePlan}|${settings.antigravityPlan}|${settings.gptPlan}|${settings.customClaude5hUsd}|${settings.customAgy5hUsd}|${settings.customGpt5hUsd}`;
-  const fullDataSig = `${sessionsSig}|${liveSig}|${settingsSig}`;
+  const settingsSig = quotaSettingsSignature(settings);
+  const plansSig = JSON.stringify([
+    codexAuthInfo?.planType, claudeOfficialHistory.accountInfo?.organizationType, claudeOfficialHistory.accountInfo?.rateLimitTier,
+    claudeOfficialHistory.oauthPlan?.subscriptionType, claudeOfficialHistory.oauthPlan?.rateLimitTier
+  ]);
+  const fullDataSig = `${sessionsSig}|${liveSig}|${settingsSig}|${plansSig}`;
   const snapCacheKey = `${days}|${activeTimezoneId}`;
   const cachedSnap = memoizedHeavyAgg.lastSnapshots.get(snapCacheKey);
   if (
@@ -7077,11 +7038,13 @@ async function computeDashboardSnapshotInternal({ days = 30, tz = 'Asia/Shanghai
 
   const nowMs = Date.now();
   const turnsByPool = buildTurnsByPoolMap(allClaudeTurns, allAgyTurns, allGptTurns);
-  const reconciled = reconcileExpiredQuotaResets(nowMs, turnsByPool, settings, liveQuota);
+  const reconciled = reconcileExpiredQuotaResets(nowMs, turnsByPool, settings, liveQuota, {
+    claudeOfficialHistory, codexAuthInfo
+  });
   const quotaResets = reconciled.quotaResets;
   quotaHistory = reconciled.quotaHistory;
 
-  const { latestGptRateLimits, gptSecondarySnapshots } = extractGptRolloutRateLimits(gptSessions);
+  const { latestGptRateLimits, gptWeeklySnapshots } = extractGptRolloutRateLimits(gptSessions);
 
   // Quota calculations with exact cycle alignment, quota resets & official quota calibration
   const quotaStatus = {
@@ -7107,7 +7070,7 @@ async function computeDashboardSnapshotInternal({ days = 30, tz = 'Asia/Shanghai
       codexAuthInfo,
       latestGptRateLimits,
       {
-        rolloutSecondaries: gptSecondarySnapshots,
+        rolloutWeeklies: gptWeeklySnapshots,
         quotaHistoryRecords: quotaHistory.gpt,
         quotaResetRecord: quotaResets.pools.gpt
       }
@@ -7595,7 +7558,7 @@ async function computeDashboardSnapshotInternal({ days = 30, tz = 'Asia/Shanghai
     settings,
     plansCatalog: activePricing.SUBSCRIPTION_PLANS || SUBSCRIPTION_PLANS,
     quotaStatus,
-    quotaResets: getQuotaResetsState(),
+    quotaResets: getQuotaResetsState(liveQuota),
     quotaSyncDiagnostics: { ...quotaSyncDiagnostics },
     todayStats: todayTotals,
     totals,
