@@ -358,6 +358,16 @@
       font-size: var(--type-caption);
     }
 
+    #widget-launch-status {
+      margin: 0;
+      padding-inline: .55rem;
+      color: var(--text-muted);
+      font-size: var(--type-caption);
+      overflow-wrap: anywhere;
+    }
+
+    #widget-launch-status[data-error] { color: var(--danger-color); }
+
     @media (max-width: 960px) {
       .control-field .control-label { display: none; }
     }
@@ -2438,7 +2448,10 @@ SOFTWARE.
               <button type="button" class="btn" id="btn-open-settings"><svg class="ui-icon" aria-hidden="true"><use href="#ui-plan"></use></svg><span>套餐</span></button>
               <button type="button" class="btn" id="btn-swap-rows" title="左右对调：配额在左 / 图表在左"><svg class="ui-icon" aria-hidden="true"><use href="#ui-swap"></use></svg><span>对调</span></button>
               <button type="button" class="btn" id="btn-reset-layout" title="恢复默认视窗大小、顺序与分割条布局"><svg class="ui-icon" aria-hidden="true"><use href="#ui-history"></use></svg><span>重置</span></button>
-              <button type="button" class="btn" id="btn-launch-widget" title="启动或呼出 Windows 桌面置顶实时监控悬浮球"><svg class="ui-icon" aria-hidden="true"><use href="#ui-monitor"></use></svg><span class="widget-label">任务栏组件</span></button>
+              <div>
+                <button type="button" class="btn" id="btn-launch-widget" title="启动或呼出 Windows 桌面置顶实时监控悬浮球" aria-describedby="widget-launch-status"><svg class="ui-icon" aria-hidden="true"><use href="#ui-monitor"></use></svg><span class="widget-label">Windows 任务栏组件</span></button>
+                <p id="widget-launch-status" role="status"></p>
+              </div>
             </div>
           </div>
         </details>
@@ -6420,23 +6433,24 @@ SOFTWARE.
     document.getElementById('session-search').addEventListener('input', () => renderTables());
     document.getElementById('btn-refresh').addEventListener('click', () => fetchSnapshot(true));
 
-    document.getElementById('btn-launch-widget').addEventListener('click', async () => {
-      const btn = document.getElementById('btn-launch-widget');
-      const label = btn.querySelector('.widget-label');
-      const oldText = label.textContent;
-      btn.disabled = true;
-      label.textContent = '启动中...';
+    const widgetButton = document.getElementById('btn-launch-widget');
+    const widgetStatus = document.getElementById('widget-launch-status');
+    widgetButton.addEventListener('click', async () => {
+      widgetButton.disabled = true;
+      widgetStatus.removeAttribute('data-error');
+      widgetStatus.textContent = '启动中...';
+      let message = '无法打开桌面组件';
+      let succeeded = false;
       try {
         const res = await dashboardFetch('/api/launch-widget', { method: 'POST' });
         const data = await res.json();
-        label.textContent = data.ok ? '已呼出' : '失败';
-      } catch {
-        label.textContent = '失败';
-      }
-      setTimeout(() => {
-        label.textContent = oldText;
-        btn.disabled = false;
-      }, 1800);
+        succeeded = res.ok && data?.ok === true;
+        if (succeeded) message = '已请求打开桌面组件';
+        else if (typeof data?.error === 'string') message = data.error;
+      } catch {}
+      widgetStatus.textContent = message;
+      widgetStatus.toggleAttribute('data-error', !succeeded);
+      widgetButton.disabled = false;
     });
 
     const themeButton = document.getElementById('btn-theme-toggle');

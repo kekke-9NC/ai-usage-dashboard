@@ -10,6 +10,12 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
+# macOS widget build products
+/macos-widget/.build/
+/macos-widget/.swiftpm/
+*.app/
+.ai-usage-widget.*/
+
 # Windows shortcuts & OS files
 *.lnk
 .DS_Store
