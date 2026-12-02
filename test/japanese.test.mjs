@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import fs from 'node:fs';
@@ -76,6 +77,28 @@ test('provider headings use accessible inline SVG marks in quota and today cards
     assert.ok(kpiMarkup.includes(icon), `${provider.kpi} uses its provider icon`);
     assert.ok(kpiMarkup.includes(provider.kpiLabel));
   }
+});
+
+test('official provider icon symbols preserve pinned SVG drawing bodies and paint attributes', () => {
+  const expected = [
+    { id: 'ui-provider-openai', sha256: '7605d8b227e40a3fa895840debb17623e581461658b881acca178e7ca1a1a037' },
+    { id: 'ui-provider-claude', sha256: 'f9e9af8e1408ceded0ec5724c920b8038a8b1f6d25f43b702bc88a1e066b3832' },
+    { id: 'ui-provider-antigravity', sha256: '1bdcccf5e3d64c2cbefac28a7c602d418d6c7df76c2f70b88b12f22092450740' }
+  ];
+
+  for (const { id, sha256 } of expected) {
+    const symbols = [...html.matchAll(new RegExp(`<symbol id="${id}"([^>]*)>([\\s\\S]*?)<\\/symbol>`, 'g'))];
+    assert.equal(symbols.length, 1, `${id} is declared once`);
+    const [, attributes, body] = symbols[0];
+    assert.match(attributes, /\bviewBox="0 0 24 24"/);
+    assert.match(attributes, /\bstroke="none"/);
+    assert.equal(crypto.createHash('sha256').update(body.trim()).digest('hex'), sha256, `${id} drawing body`);
+  }
+
+  const openai = html.match(/<symbol id="ui-provider-openai"([^>]*)>/)?.[1] ?? '';
+  assert.match(openai, /\bfill="currentColor"/);
+  assert.match(openai, /\bfill-rule="evenodd"/);
+  assert.match(openai, /\bstyle="color: var\(--text-primary\);"/);
 });
 
 test('provider helper icons reuse the corresponding provider symbols', () => {
