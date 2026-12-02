@@ -3,9 +3,10 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { execFile } from 'node:child_process';
+import { StringDecoder } from 'node:string_decoder';
 import { promisify } from 'node:util';
 import { DatabaseSync } from 'node:sqlite';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as staticPricing from './pricing.mjs';
 import { SUBSCRIPTION_PLANS, PRICING_VERSION } from './pricing.mjs';
 import { syncRpcModels, noteSeenModels, describeRegistry } from './model-registry.mjs';
@@ -18,7 +19,7 @@ let lastPricingMtimeMs = 0;
 
 // Incremental file parse cache: filePath -> { mtimeMs, size, pricingVersion, ..., data }
 let ENGINE_VERSION = staticPricing.PRICING_VERSION;
-const CLAUDE_PARSER_VERSION = 5;
+const CLAUDE_PARSER_VERSION = 6;
 const CODEX_PARSER_VERSION = 8;
 const AGY_PARSER_VERSION = 7;
 const fileCache = new Map();
@@ -44,6 +45,7 @@ function calculateTurnCost(turn) {
 }
 
 const HOME = os.homedir();
+const CLAUDE_DESKTOP_MAC_DIR = path.join(HOME, 'Library', 'Application Support', 'Claude');
 const DATA_DIR = path.resolve(import.meta.dirname, '..', 'data');
 const SETTINGS_FILE = path.join(DATA_DIR, 'settings.json');
 const LIVE_QUOTA_FILE = path.join(DATA_DIR, 'live_quota.json');
@@ -54,7 +56,7 @@ const SQLITE_CACHE_FILE = path.join(DATA_DIR, 'parsed_cache.sqlite');
 
 // In-memory cache for Antigravity language_server daemon discovery
 let cachedLsAuth = { pid: null, httpPort: null, csrfToken: null, lsVersion: null, checkedAt: 0 };
-let cachedLsLogMeta = { mtimeMs: 0, size: 0, pid: null, httpPort: null };
+const cachedLsLogMeta = new Map();
 // In-memory throttle cache for official live quota polling
 let cachedAgyOfficialQuota = { checkedAt: 0, payload: null };
 let cachedClaudeOAuthQuota = { checkedAt: 0, payload: null };
@@ -1191,6 +1193,47 @@ function cleanUserPreview(raw = '') {
   return text.slice(0, 90);
 }
 
+// Limit each scan to the size at open so a live log can keep growing in parallel.
+function* readTextLines(filePath) {
+  const fd = fs.openSync(filePath, 'r');
+  try {
+    const size = fs.fstatSync(fd).size;
+    const buffer = Buffer.allocUnsafe(64 * 1024);
+    const decoder = new StringDecoder('utf8');
+    let pending = [];
+    for (let offset = 0; offset < size;) {
+      const count = fs.readSync(fd, buffer, 0, Math.min(buffer.length, size - offset), offset);
+      if (count === 0) break;
+      offset += count;
+      const lines = decoder.write(buffer.subarray(0, count)).split('\n');
+      pending.push(lines[0]);
+      if (lines.length === 1) continue;
+      yield pending.join('');
+      for (let i = 1; i < lines.length - 1; i++) yield lines[i];
+      pending = [lines.at(-1)];
+    }
+    pending.push(decoder.end());
+    yield pending.join('');
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+function queryRows(db, sql) {
+  const statement = db.prepare(sql);
+  return typeof statement.iterate === 'function' ? statement.iterate() : statement.all();
+}
+
+function getClaudeSurface(cwd) {
+  if (cwd.includes('AppData\\Roaming\\Claude') || cwd.includes('AppData/Roaming/Claude')) {
+    return 'Claude Desktop';
+  }
+  if (process.platform === 'darwin' && (cwd === CLAUDE_DESKTOP_MAC_DIR || cwd.startsWith(`${CLAUDE_DESKTOP_MAC_DIR}/`))) {
+    return 'Claude Desktop';
+  }
+  return 'Claude Code CLI';
+}
+
 // 1. Scan Claude Code JSONL files in ~/.claude/projects
 function parseClaudeJsonlFile(filePath, stat) {
   const cached = fileCache.get(filePath);
@@ -1204,8 +1247,6 @@ function parseClaudeJsonlFile(filePath, stat) {
     return cached.data;
   }
 
-  const content = fs.readFileSync(filePath, 'utf8');
-  const lines = content.split('\n');
   // Deduplicate turns by message.id (Claude Code writes multiple streaming lines per API turn)
   const turnMap = new Map();
   const uuidMap = new Map();
@@ -1217,8 +1258,10 @@ function parseClaudeJsonlFile(filePath, stat) {
   let lastTimestamp = null;
   let promptSeq = 0;
 
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i].trim();
+  let i = -1;
+  for (const raw of readTextLines(filePath)) {
+    i += 1;
+    const line = raw.trim();
     if (!line) continue;
     try {
       const obj = JSON.parse(line);
@@ -1328,10 +1371,7 @@ function parseClaudeJsonlFile(filePath, stat) {
         turnMap.set(msgId, {
           id: msgId,
           platform: 'claude',
-          surface:
-            cwd.includes('AppData\\Roaming\\Claude') || cwd.includes('AppData/Roaming/Claude')
-              ? 'Claude Desktop'
-              : 'Claude Code CLI',
+          surface: getClaudeSurface(cwd),
           sessionId: sessionId || path.basename(filePath, '.jsonl'),
           promptSeq: prev?.promptSeq || promptSeq || 1,
           timestamp: obj.timestamp || lastTimestamp || new Date(stat.mtimeMs).toISOString(),
@@ -1398,10 +1438,7 @@ function parseClaudeJsonlFile(filePath, stat) {
   const data = {
     sessionId,
     platform: 'claude',
-    surface:
-      cwd.includes('AppData\\Roaming\\Claude') || cwd.includes('AppData/Roaming/Claude')
-        ? 'Claude Desktop'
-        : 'Claude Code CLI',
+    surface: getClaudeSurface(cwd),
     projectPath: cwd,
     projectLabel: formatWorkspaceLabel(cwd),
     title: firstUserPrompt || `Claude Session ${sessionId.slice(0, 8)}`,
@@ -1546,21 +1583,23 @@ function loadAntigravitySummaries(surfaceDir) {
   if (cached && cached.sig === sig) return cached.map;
 
   const summaryMap = new Map();
+  let db;
   try {
-    const db = new DatabaseSync(dbPath, { open: true, readOnly: true });
-    const rows = db
-      .prepare(
-        `SELECT conversation_id, title, preview, workspace_uris, parent_conversation_id, agent_name, last_modified_time
-         FROM conversation_summaries`
-      )
-      .all();
+    db = new DatabaseSync(dbPath, { open: true, readOnly: true });
+    const rows = queryRows(
+      db,
+      `SELECT conversation_id, title, preview, workspace_uris, parent_conversation_id, agent_name, last_modified_time
+       FROM conversation_summaries`
+    );
     for (const r of rows) {
       let workspacePath = '';
       if (r.workspace_uris) {
         try {
           const uris = JSON.parse(r.workspace_uris);
           if (Array.isArray(uris) && uris.length > 0) {
-            workspacePath = decodeURIComponent(uris[0].replace(/^file:\/\/\/?/i, ''));
+            workspacePath = process.platform === 'darwin' && /^file:/i.test(uris[0])
+              ? fileURLToPath(uris[0])
+              : decodeURIComponent(uris[0].replace(/^file:\/\/\/?/i, ''));
           }
         } catch {}
       }
@@ -1573,9 +1612,10 @@ function loadAntigravitySummaries(surfaceDir) {
         lastModifiedTime: r.last_modified_time || 0
       });
     }
-    db.close();
     scanStateCache.antigravity.summaries.set(surfaceDir, { sig, map: summaryMap });
-  } catch {}
+  } catch {} finally {
+    try { db?.close(); } catch {}
+  }
   return summaryMap;
 }
 
@@ -1622,7 +1662,7 @@ function loadGenModelRows(dbPath) {
   let db;
   try {
     db = new DatabaseSync(dbPath, { readOnly: true });
-    for (const r of db.prepare('SELECT data FROM gen_metadata ORDER BY idx').all()) {
+    for (const r of queryRows(db, 'SELECT data FROM gen_metadata ORDER BY idx')) {
       try {
         const top = pbReadFields(Buffer.from(r.data));
         const inner = top.find(f => f.fn === 1 && f.b);
@@ -1801,9 +1841,8 @@ function loadAntigravityLogIndex(surfaceRoot) {
         entries = cached.entries;
       } else {
         entries = [];
-        const content = fs.readFileSync(logPath, 'utf8');
         let currentAuthMethod = '';
-        for (const line of content.split(/\r?\n/)) {
+        for (const line of readTextLines(logPath)) {
           const authMatch = line.match(/applyAuthResult:.*?\bauthMethod=([A-Za-z0-9_-]+)/);
           if (authMatch) {
             currentAuthMethod = authMatch[1].toLowerCase();
@@ -1934,9 +1973,6 @@ function parseAntigravityTranscript(filePath, stat, convId, surfaceLabel, meta =
     return out;
   }
 
-  const content = fs.readFileSync(filePath, 'utf8');
-  const lines = content.split('\n');
-
   let activeModel = meta.agentName === 'research' ? 'Gemini 3.8 Flash' : 'Gemini 4 Argon (High)';
   let activeModelIsExternalSlug = false;
   let hasExplicitModel = false;
@@ -1952,12 +1988,14 @@ function parseAntigravityTranscript(filePath, stat, convId, surfaceLabel, meta =
   const legacyPlannerSteps = [];
   const parsedSteps = [];
 
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i].trim();
+  let lineIdx = -1;
+  for (const raw of readTextLines(filePath)) {
+    lineIdx += 1;
+    const line = raw.trim();
     if (!line) continue;
     try {
       const obj = JSON.parse(line);
-      parsedSteps.push({ obj, lineIdx: i });
+      parsedSteps.push({ obj, lineIdx });
     } catch {}
   }
 
@@ -1967,7 +2005,7 @@ function parseAntigravityTranscript(filePath, stat, convId, surfaceLabel, meta =
       if (fullLinesCache === null) {
         const fullPath = filePath.replace(/transcript\.jsonl$/i, 'transcript_full.jsonl');
         fullLinesCache = fs.existsSync(fullPath)
-          ? fs.readFileSync(fullPath, 'utf8').split('\n')
+          ? Array.from(readTextLines(fullPath))
           : [];
       }
       const raw = fullLinesCache[lineIdx]?.trim();
@@ -2721,11 +2759,8 @@ function parseCodexRolloutJsonl(filePath, stat, fallbackDefaults = {}) {
   let sawTaskStarted = false;
   const turns = [];
 
-  const content = fs.readFileSync(filePath, 'utf8');
-  const lines = content.split('\n');
-
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i].trim();
+  for (const raw of readTextLines(filePath)) {
+    const line = raw.trim();
     if (!line) continue;
     try {
       const obj = JSON.parse(line);
@@ -2988,7 +3023,7 @@ function scanAllGptSessions({ force = false } = {}) {
           if (projRow?.path) defaultProjectPath = projRow.path;
         } catch {}
       }
-      const rows = db.prepare('SELECT * FROM threads').all();
+      const rows = queryRows(db, 'SELECT * FROM threads');
       for (const r of rows) {
         if (!r.id) continue;
         if (r.rollout_path && fs.existsSync(r.rollout_path) && !sessionMap.has(r.id)) {
@@ -3087,20 +3122,19 @@ function scanAllGptSessions({ force = false } = {}) {
       let db = null;
       try {
         db = new DatabaseSync(logsDbPath, { open: true, readOnly: true });
-        const rows = db
-          .prepare(
-            `SELECT id, ts, ts_nanos, target, thread_id, feedback_log_body
-             FROM logs
-             WHERE thread_id IS NOT NULL
-               AND (
-                 feedback_log_body LIKE '%post sampling token usage%'
-                 OR target = 'feedback_tags'
-                 OR target = 'codex_skills_extension::shadow_selection_experiment'
-                 OR feedback_log_body LIKE '%ToolCall:%'
-               )
-             ORDER BY ts ASC, ts_nanos ASC, id ASC`
-          )
-          .all();
+        const rows = queryRows(
+          db,
+          `SELECT id, ts, ts_nanos, target, thread_id, feedback_log_body
+           FROM logs
+           WHERE thread_id IS NOT NULL
+             AND (
+               feedback_log_body LIKE '%post sampling token usage%'
+               OR target = 'feedback_tags'
+               OR target = 'codex_skills_extension::shadow_selection_experiment'
+               OR feedback_log_body LIKE '%ToolCall:%'
+             )
+           ORDER BY ts ASC, ts_nanos ASC, id ASC`
+        );
 
         const byThread = new Map();
         for (const r of rows) {
@@ -3299,7 +3333,7 @@ function loadClaudeOfficialPlanUsage() {
     } catch {}
   }
 
-  // Locate plan-usage-history.json across standard Roaming and Windows MSIX Packages
+  // Locate plan-usage-history.json in macOS Application Support or Windows Roaming/MSIX.
   const candidatePaths = [
     path.join(HOME, 'AppData', 'Roaming', 'Claude', 'plan-usage-history.json')
   ];
@@ -3314,6 +3348,9 @@ function loadClaudeOfficialPlanUsage() {
         }
       }
     } catch {}
+  }
+  if (process.platform === 'darwin') {
+    candidatePaths.unshift(path.join(CLAUDE_DESKTOP_MAC_DIR, 'plan-usage-history.json'));
   }
 
   for (const p of candidatePaths) {
@@ -3595,10 +3632,85 @@ async function fetchCodexOfficialQuota({ force = false } = {}) {
   }
 }
 
+function isValidTcpPort(port) {
+  return (typeof port === 'number' || typeof port === 'string') &&
+    /^\d{1,5}$/.test(String(port)) && Number(port) >= 1 && Number(port) <= 65535;
+}
+
+function readAntigravityLogEndpoint(logPath, stat) {
+  const cached = cachedLsLogMeta.get(logPath);
+  if (cached?.mtimeMs === stat.mtimeMs && cached.size === stat.size && cached.ino === stat.ino) {
+    return cached;
+  }
+  let pid = null;
+  let httpPort = null;
+  for (const line of readTextLines(logPath)) {
+    const startedPid = line.match(/Starting language server process with pid (\d+)/)?.[1];
+    if (startedPid) {
+      pid = startedPid;
+      if (process.platform === 'darwin') httpPort = null;
+    }
+    const listeningPort = line.match(/listening on random port at (\d+) for HTTP\b/)?.[1];
+    if (isValidTcpPort(listeningPort)) httpPort = listeningPort;
+  }
+  const endpoint = { mtimeMs: stat.mtimeMs, size: stat.size, ino: stat.ino, pid, httpPort };
+  cachedLsLogMeta.set(logPath, endpoint);
+  return endpoint;
+}
+
+function readAntigravityHubAuth(hubPath, now, fallbackPid = '') {
+  try {
+    const hub = JSON.parse(fs.readFileSync(hubPath, 'utf8'));
+    if (!isValidTcpPort(hub?.httpPort) || typeof hub.csrfToken !== 'string' || !hub.csrfToken ||
+        (hub.pid && !isProcessAlive(hub.pid))) return null;
+    return {
+      pid: String(hub.pid || fallbackPid),
+      httpPort: String(hub.httpPort),
+      csrfToken: hub.csrfToken,
+      lsVersion: hub.lsVersion || null,
+      checkedAt: now
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function discoverLegacyAntigravityProcess(logPid) {
+  if (process.platform === 'darwin') {
+    if (!logPid) return null;
+    // Legacy daemons exposed their token in argv. Inspect only the PID from the local log.
+    const { stdout } = await execFileAsync(
+      '/bin/ps',
+      ['-ww', '-p', logPid, '-o', 'uid=', '-o', 'ucomm=', '-o', 'args='],
+      { encoding: 'utf8', timeout: 3000, maxBuffer: 64 * 1024 }
+    );
+    const matched = stdout.match(/^\s*(\d+)\s+language_server(?:[-_][\w-]*)?\s+([^\r\n]+)/);
+    if (!matched || Number(matched[1]) !== process.getuid()) return null;
+    const csrfToken = matched[2].match(/(?:^|\s)--csrf_token(?:=|\s+)"?([^\s"]+)/)?.[1];
+    return csrfToken ? { pid: logPid, csrfToken } : null;
+  }
+  if (process.platform !== 'win32') return null;
+
+  const { stdout } = await execFileAsync(
+    'powershell.exe',
+    [
+      '-NoProfile',
+      '-Command',
+      "Get-CimInstance Win32_Process -Filter \"Name = 'language_server.exe'\" | Select-Object ProcessId, CommandLine | ConvertTo-Json"
+    ],
+    { encoding: 'utf8', timeout: 3000, windowsHide: true }
+  );
+  const proc = JSON.parse(stdout);
+  const list = Array.isArray(proc) ? proc : proc ? [proc] : [];
+  const matched = list.find(p => String(p.ProcessId) === String(logPid)) || list[0];
+  const csrfToken = matched?.CommandLine?.match(/--csrf_token[=\s]+([^\s"]+)/)?.[1];
+  return csrfToken ? { pid: String(matched?.ProcessId || logPid || ''), csrfToken } : null;
+}
+
 // Fast local discovery for Antigravity language_server daemon:
 // Primary: `~/.gemini/antigravity/daemon/hub_<httpPort>.json` (< 2ms, zero child processes)
 // Secondary: scan live `hub_*.json` by mtime + PID liveness
-// Fallback (legacy builds): async PowerShell process lookup
+// Fallback (legacy builds): async process lookup on macOS or Windows
 async function discoverAntigravityDaemon({ forceRefresh = false } = {}) {
   const now = Date.now();
   if (
@@ -3610,21 +3722,21 @@ async function discoverAntigravityDaemon({ forceRefresh = false } = {}) {
     return cachedLsAuth;
   }
 
-  let logPid = null;
-  let logPort = null;
-  const lsLog = path.join(HOME, 'AppData', 'Roaming', 'Antigravity', 'logs', 'language_server.log');
-  try {
-    const st = fs.statSync(lsLog);
-    if (st.mtimeMs === cachedLsLogMeta.mtimeMs && st.size === cachedLsLogMeta.size && cachedLsLogMeta.httpPort) {
-      logPid = cachedLsLogMeta.pid;
-      logPort = cachedLsLogMeta.httpPort;
-    } else {
-      const logContent = fs.readFileSync(lsLog, 'utf8');
-      logPid = [...logContent.matchAll(/Starting language server process with pid (\d+)/g)].at(-1)?.[1] || null;
-      logPort = [...logContent.matchAll(/listening on random port at (\d+) for HTTP\b/g)].at(-1)?.[1] || null;
-      cachedLsLogMeta = { mtimeMs: st.mtimeMs, size: st.size, pid: logPid, httpPort: logPort };
-    }
-  } catch {}
+  const logEndpoints = [];
+  const logPaths = process.platform === 'darwin'
+    ? [
+        path.join(HOME, 'Library', 'Logs', 'Antigravity', 'language_server.log'),
+        path.join(HOME, 'Library', 'Application Support', 'Antigravity', 'logs', 'language_server.log')
+      ]
+    : [path.join(HOME, 'AppData', 'Roaming', 'Antigravity', 'logs', 'language_server.log')];
+  for (const logPath of logPaths) {
+    try {
+      const stat = fs.statSync(logPath);
+      const endpoint = readAntigravityLogEndpoint(logPath, stat);
+      if (endpoint.httpPort) logEndpoints.push(endpoint);
+    } catch {}
+  }
+  logEndpoints.sort((a, b) => b.mtimeMs - a.mtimeMs);
 
   const daemonDirs = [
     path.join(HOME, '.gemini', 'antigravity', 'daemon'),
@@ -3633,24 +3745,13 @@ async function discoverAntigravityDaemon({ forceRefresh = false } = {}) {
   ];
 
   // 1. Direct hit by port from language_server.log
-  if (logPort) {
+  for (const { httpPort, pid } of logEndpoints) {
     for (const dDir of daemonDirs) {
-      const exactPath = path.join(dDir, `hub_${logPort}.json`);
-      try {
-        if (fs.existsSync(exactPath)) {
-          const hub = JSON.parse(fs.readFileSync(exactPath, 'utf8'));
-          if (hub?.httpPort && hub?.csrfToken && (!hub.pid || isProcessAlive(hub.pid))) {
-            cachedLsAuth = {
-              pid: String(hub.pid || logPid || ''),
-              httpPort: String(hub.httpPort),
-              csrfToken: hub.csrfToken,
-              lsVersion: hub.lsVersion || null,
-              checkedAt: now
-            };
-            return cachedLsAuth;
-          }
-        }
-      } catch {}
+      const auth = readAntigravityHubAuth(path.join(dDir, `hub_${httpPort}.json`), now, pid || '');
+      if (auth) {
+        cachedLsAuth = auth;
+        return auth;
+      }
     }
   }
 
@@ -3672,49 +3773,25 @@ async function discoverAntigravityDaemon({ forceRefresh = false } = {}) {
   candidates.sort((a, b) => b.mtimeMs - a.mtimeMs);
 
   for (const cand of candidates.slice(0, 12)) {
-    try {
-      const hub = JSON.parse(fs.readFileSync(cand.full, 'utf8'));
-      if (hub?.httpPort && hub?.csrfToken && (!hub.pid || isProcessAlive(hub.pid))) {
-        cachedLsAuth = {
-          pid: String(hub.pid || ''),
-          httpPort: String(hub.httpPort),
-          csrfToken: hub.csrfToken,
-          lsVersion: hub.lsVersion || null,
-          checkedAt: now
-        };
-        return cachedLsAuth;
-      }
-    } catch {}
+    const auth = readAntigravityHubAuth(cand.full, now);
+    if (auth) {
+      cachedLsAuth = auth;
+      return auth;
+    }
   }
 
   // 3. Legacy fallback (older Antigravity builds passing --csrf_token on argv): non-blocking async execFile
-  if (logPort && (forceRefresh || now - cachedLsAuth.checkedAt > 30_000)) {
+  if (logEndpoints.length && (forceRefresh || now - cachedLsAuth.checkedAt > 30_000)) {
     cachedLsAuth.checkedAt = now;
-    try {
-      const { stdout } = await execFileAsync(
-        'powershell.exe',
-        [
-          '-NoProfile',
-          '-Command',
-          "Get-CimInstance Win32_Process -Filter \"Name = 'language_server.exe'\" | Select-Object ProcessId, CommandLine | ConvertTo-Json"
-        ],
-        { encoding: 'utf8', timeout: 3000, windowsHide: true }
-      );
-      const proc = JSON.parse(stdout);
-      const list = Array.isArray(proc) ? proc : proc ? [proc] : [];
-      const matched = list.find(p => String(p.ProcessId) === String(logPid)) || list[0];
-      const csrf = matched?.CommandLine?.match(/--csrf_token[=\s]+([^\s"]+)/)?.[1] || null;
-      if (csrf) {
-        cachedLsAuth = {
-          pid: String(matched?.ProcessId || logPid || ''),
-          httpPort: String(logPort),
-          csrfToken: csrf,
-          lsVersion: null,
-          checkedAt: now
-        };
-        return cachedLsAuth;
-      }
-    } catch {}
+    for (const { httpPort, pid } of logEndpoints) {
+      try {
+        const auth = await discoverLegacyAntigravityProcess(pid);
+        if (auth) {
+          cachedLsAuth = { ...auth, httpPort, lsVersion: null, checkedAt: now };
+          return cachedLsAuth;
+        }
+      } catch {}
+    }
   }
 
   return null;
@@ -3765,6 +3842,7 @@ export async function fetchAntigravityOfficialQuota({ force = false } = {}) {
           {
             method: 'POST',
             headers: rpcHeaders,
+            redirect: 'error',
             body: JSON.stringify({
               metadata: {
                 ideName: 'antigravity',
@@ -3780,6 +3858,7 @@ export async function fetchAntigravityOfficialQuota({ force = false } = {}) {
           {
             method: 'POST',
             headers: rpcHeaders,
+            redirect: 'error',
             body: JSON.stringify({ forceRefresh: Boolean(force || hasExpiredWindow) }),
             signal: AbortSignal.timeout(timeoutMs)
           }
@@ -3794,7 +3873,8 @@ export async function fetchAntigravityOfficialQuota({ force = false } = {}) {
     if (!statusRes?.ok && !summaryRes?.ok) {
       cachedLsAuth = { pid: null, httpPort: null, csrfToken: null, lsVersion: null, checkedAt: 0 };
       const freshAuth = await discoverAntigravityDaemon({ forceRefresh: true });
-      if (freshAuth?.httpPort && freshAuth?.csrfToken && freshAuth.httpPort !== auth.httpPort) {
+      if (freshAuth?.httpPort && freshAuth?.csrfToken &&
+          (freshAuth.httpPort !== auth.httpPort || freshAuth.csrfToken !== auth.csrfToken)) {
         auth = freshAuth;
         [statusRes, summaryRes] = await callRpc(auth);
       }
@@ -5879,7 +5959,7 @@ function computeGptQuota(allTurns, settings, liveQuotaEntry, codexAuthInfo, late
 
   let isOfficialLiveQuota = false;
   let quotaSourceLabel = codexAuthInfo?.email
-    ? `已识别 ChatGPT ${(codexAuthInfo.planType || plan.id).toUpperCase()} 账号 (${codexAuthInfo.email}) · 5h/7d 周期测算`
+    ? `已识别 ChatGPT ${(codexAuthInfo.planType || plan.id).toUpperCase()} 账号 · 5h/7d 周期测算`
     : '离散 5h/7d 周期测算 · Codex 本地日志';
 
   let cycle5hStartMs = null;

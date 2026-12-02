@@ -2,7 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { exec, execSync, spawn } from 'node:child_process';
+import { exec, execFile, execSync, spawn } from 'node:child_process';
 import * as initialCollector from './collector.mjs';
 
 const PORT = Number(process.env.PORT || 4321);
@@ -67,7 +67,9 @@ function openBrowser(url) {
   if (process.platform === 'win32') {
     exec(` explorer "${url}"`);
   } else if (process.platform === 'darwin') {
-    exec(`open "${url}"`);
+    execFile('/usr/bin/open', [url], err => {
+      if (err) console.error(`  无法打开浏览器，请直接访问: ${url}`);
+    });
   } else {
     exec(`xdg-open "${url}"`);
   }
@@ -98,8 +100,19 @@ function readJsonBody(req) {
   });
 }
 
+function isLocalRequest(req, port) {
+  const host = req.headers.host?.toLowerCase();
+  const localHosts = ['127.0.0.1', `127.0.0.1:${port}`, 'localhost', `localhost:${port}`];
+  if (!localHosts.includes(host)) return false;
+  const origin = req.headers.origin;
+  return req.method !== 'POST' || origin === undefined || origin === new URL(`http://${host}`).origin;
+}
+
 const server = http.createServer(async (req, res) => {
   try {
+    if (process.platform === 'darwin' && !isLocalRequest(req, server.address().port)) {
+      return sendJson(res, 403, { error: 'Local request required' });
+    }
     const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
 
     if (req.method === 'GET' && url.pathname === '/api/snapshot') {
@@ -164,7 +177,8 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'POST' && url.pathname === '/api/launch-widget') {
       const result = launchFloatingBall();
-      return sendJson(res, result.ok ? 200 : 500, result);
+      const unsupportedStatus = process.platform === 'darwin' ? 501 : 500;
+      return sendJson(res, result.ok ? 200 : unsupportedStatus, result);
     }
 
     if (req.method === 'GET' && (url.pathname === '/voxel-orb.ico' || url.pathname === '/favicon.ico')) {
@@ -227,6 +241,11 @@ function killProcessOnPort(port) {
 
 server.on('error', err => {
   if (err.code === 'EADDRINUSE') {
+    if (process.platform === 'darwin') {
+      console.error(`  AI Usage & Quota Global Dashboard: 端口 ${PORT} 已被占用，无法启动。`);
+      process.exitCode = 1;
+      return;
+    }
     if (!retriedPortReplace && killProcessOnPort(PORT)) {
       retriedPortReplace = true;
       console.log(`  检测到旧版后台服务占用端口 ${PORT}，正在自动热替换重启...`);
@@ -267,6 +286,7 @@ server.listen(PORT, '127.0.0.1', () => {
     openBrowser(url);
   }
   if (shouldOpenWidget) {
-    launchFloatingBall();
+    const result = launchFloatingBall();
+    if (process.platform === 'darwin') console.log(`  ${result.error}`);
   }
 });
