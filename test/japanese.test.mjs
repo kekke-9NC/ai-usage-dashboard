@@ -51,6 +51,73 @@ test('language negotiation defaults to Chinese and honors explicit query selecti
   assert.equal(resolveLanguage(req('/?lang=zh', 'ja')), 'zh');
 });
 
+test('provider headings use accessible inline SVG marks in quota and today cards', () => {
+  const providers = [
+    { symbol: 'ui-provider-claude', card: 'card-quota-claude', color: 'icon-claude', label: 'Claude Code', kpi: 'kpi-today-claude', kpiLabel: '今日 Claude' },
+    { symbol: 'ui-provider-openai', card: 'card-quota-gpt', color: 'icon-gpt', label: 'OpenAI Codex / GPT', kpi: 'kpi-today-gpt', kpiLabel: '今日 OpenAI / GPT' },
+    { symbol: 'ui-provider-antigravity', card: 'card-quota-agy', color: 'icon-agy', label: 'Google Antigravity', kpi: 'kpi-today-agy', kpiLabel: '今日 Antigravity' }
+  ];
+
+  for (const provider of providers) {
+    const icon = `<svg class="ui-icon provider-icon ${provider.color}" aria-hidden="true"><use href="#${provider.symbol}"></use></svg>`;
+    assert.equal([...html.matchAll(new RegExp(`<symbol id="${provider.symbol}"`, 'g'))].length, 1);
+
+    const cardStart = html.indexOf(`id="${provider.card}"`);
+    const cardEnd = html.indexOf('</article>', cardStart);
+    assert.ok(cardStart >= 0 && cardEnd > cardStart);
+    const cardMarkup = html.slice(cardStart, cardEnd);
+    assert.ok(cardMarkup.includes(icon), `${provider.card} uses its provider icon`);
+    assert.ok(cardMarkup.includes(`<span>${provider.label}</span>`));
+
+    const kpiStart = html.indexOf(`data-tip-key="${provider.kpi}"`);
+    const kpiEnd = html.indexOf('</section>', kpiStart);
+    assert.ok(kpiStart >= 0 && kpiEnd > kpiStart);
+    const kpiMarkup = html.slice(kpiStart, kpiEnd);
+    assert.ok(kpiMarkup.includes(icon), `${provider.kpi} uses its provider icon`);
+    assert.ok(kpiMarkup.includes(provider.kpiLabel));
+  }
+});
+
+test('provider helper icons reuse the corresponding provider symbols', () => {
+  const helperStart = html.indexOf('const PROVIDER_ICON_BY_CLASS');
+  const helperEnd = html.indexOf('function setIconText', helperStart);
+  assert.ok(helperStart >= 0 && helperEnd > helperStart);
+  const uiIcon = vm.runInNewContext(`${html.slice(helperStart, helperEnd)}uiIcon`, {});
+
+  for (const [colorClass, symbol] of [
+    ['icon-claude', 'provider-claude'],
+    ['icon-agy', 'provider-antigravity'],
+    ['icon-gpt', 'provider-openai']
+  ]) {
+    assert.equal(uiIcon('provider', colorClass),
+      `<svg class="ui-icon ${colorClass}" aria-hidden="true"><use href="#ui-${symbol}"></use></svg>`);
+  }
+  assert.equal(uiIcon('provider', 'icon-tp'),
+    '<svg class="ui-icon icon-tp" aria-hidden="true"><use href="#ui-provider"></use></svg>');
+  assert.equal(uiIcon('provider'),
+    '<svg class="ui-icon" aria-hidden="true"><use href="#ui-provider"></use></svg>');
+});
+
+test('weekly and quota reset pool switchers use provider-specific icons', () => {
+  const expected = [
+    ['weekly-pool-switcher', 'claude', 'ui-provider-claude'],
+    ['weekly-pool-switcher', 'gpt', 'ui-provider-openai'],
+    ['weekly-pool-switcher', 'agy-gemini', 'ui-provider-antigravity'],
+    ['qr-pool-switcher', 'claude', 'ui-provider-claude'],
+    ['qr-pool-switcher', 'gpt', 'ui-provider-openai'],
+    ['qr-pool-switcher', 'agy-gemini', 'ui-provider-antigravity']
+  ];
+
+  for (const [switcher, pool, symbol] of expected) {
+    const start = html.indexOf(`id="${switcher}"`);
+    const end = html.indexOf('</div>', start);
+    assert.ok(start >= 0 && end > start, `${switcher} exists`);
+    const button = html.slice(start, end).match(new RegExp(`<button[^>]*data-(?:weekly|qr)-pool="${pool}"[^>]*>[\\s\\S]*?<use href="#([^"]+)"`));
+    assert.ok(button, `${switcher} has a ${pool} button icon`);
+    assert.equal(button[1], symbol, `${switcher} ${pool} icon`);
+  }
+});
+
 test('Japanese dashboard translates mixed-language captions and input labels', () => {
   const japanese = localizeDashboardHtml(html, 'ja');
   assert.match(japanese, /<nav[^>]+aria-label="表示言語"/);
