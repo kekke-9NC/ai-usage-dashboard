@@ -1,8 +1,10 @@
 import http from 'node:http';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { exec, execFile, execSync, spawn } from 'node:child_process';
+import { promisify } from 'node:util';
 import * as initialCollector from './collector.mjs';
 import { localizeApiPayload, localizeDashboardHtml, resolveLanguage } from './japanese.mjs';
 
@@ -12,6 +14,9 @@ const COLLECTOR_PATH = path.resolve(import.meta.dirname, 'collector.mjs');
 const PRICING_PATH = path.resolve(import.meta.dirname, 'pricing.mjs');
 const HOOK_SCRIPT_PATH = path.resolve(import.meta.dirname, 'hook-receiver.mjs').replace(/\\/g, '/');
 const FLOATING_BALL_SCRIPT = path.resolve(import.meta.dirname, 'floating-ball.ps1');
+const DASHBOARD_ID = 'local.ai-usage-dashboard';
+const DASHBOARD_ID_HEADER = 'X-AI-Usage-Dashboard';
+const runFile = promisify(execFile);
 const shouldOpenBrowser = process.argv.includes('--open');
 const shouldOpenWidget = process.argv.includes('--widget');
 
@@ -33,9 +38,46 @@ async function getCollector() {
   return activeCollector;
 }
 
-function launchFloatingBall() {
+async function launchMacWidget(port) {
+  const configuredApp = process.env.AI_USAGE_DASHBOARD_WIDGET_APP ||
+    path.join(os.homedir(), 'Applications', 'AI Usage Widget.app');
+  if (!path.isAbsolute(configuredApp) || path.extname(configuredApp) !== '.app' || configuredApp.endsWith('/')) {
+    return { ok: false, error: 'AI_USAGE_DASHBOARD_WIDGET_APP 必须指定 .app 的绝对路径' };
+  }
+
+  const app = path.normalize(configuredApp);
+  const contents = path.join(app, 'Contents');
+  const macos = path.join(contents, 'MacOS');
+  const executable = path.join(macos, 'AIUsageWidget');
+  const info = path.join(contents, 'Info.plist');
+  const missing = { ok: false, error: '找不到可用的 macOS 桌面组件。请检查 AI_USAGE_DASHBOARD_WIDGET_APP 或运行 ./scripts/macos-ctl.sh widget-build。' };
+  try {
+    if (![app, contents, macos].every(dir => fs.lstatSync(dir).isDirectory())) return missing;
+    const infoStat = fs.lstatSync(info);
+    if (!infoStat.isFile() || infoStat.size > 16384 || !fs.lstatSync(executable).isFile()) return missing;
+    fs.accessSync(executable, fs.constants.X_OK);
+    const { stdout } = await runFile('/usr/bin/plutil', ['-convert', 'json', '-o', '-', '--', info], {
+      timeout: 3000,
+      maxBuffer: 16384
+    });
+    const metadata = JSON.parse(stdout);
+    if (metadata.CFBundleIdentifier !== `${DASHBOARD_ID}.widget` || metadata.CFBundleExecutable !== 'AIUsageWidget') return missing;
+  } catch {
+    return missing;
+  }
+
+  try {
+    await runFile('/usr/bin/open', ['-a', app, '--args', '--port', String(port)], { timeout: 10000 });
+    return { ok: true };
+  } catch {
+    return { ok: false, error: '无法打开 macOS 桌面组件。请在登录 macOS 后运行 ./scripts/macos-ctl.sh widget-start。' };
+  }
+}
+
+async function launchFloatingBall(port) {
+  if (process.platform === 'darwin') return launchMacWidget(port);
   if (process.platform !== 'win32') {
-    return { ok: false, error: '当前仅支持 Windows 原生桌面悬浮球' };
+    return { ok: false, error: '原生桌面组件支持 macOS 和 Windows' };
   }
   if (!fs.existsSync(FLOATING_BALL_SCRIPT)) {
     return { ok: false, error: '未找到 floating-ball.ps1 脚本' };
@@ -111,6 +153,19 @@ function isLocalRequest(req, port) {
   return req.method !== 'POST' || origin === undefined || origin === new URL(`http://${host}`).origin;
 }
 
+async function isExistingDashboard(port) {
+  try {
+    const response = await fetch(`http://127.0.0.1:${port}/api/health`, {
+      method: 'HEAD',
+      redirect: 'error',
+      signal: AbortSignal.timeout(1500)
+    });
+    return response.status === 204 && response.headers.get(DASHBOARD_ID_HEADER) === DASHBOARD_ID;
+  } catch {
+    return false;
+  }
+}
+
 const server = http.createServer(async (req, res) => {
   let language = 'zh';
   try {
@@ -119,6 +174,11 @@ const server = http.createServer(async (req, res) => {
     }
     const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
     language = resolveLanguage(req, url);
+
+    if (process.platform === 'darwin' && req.method === 'HEAD' && url.pathname === '/api/health') {
+      res.writeHead(204, { [DASHBOARD_ID_HEADER]: DASHBOARD_ID, 'Cache-Control': 'no-store' });
+      return res.end();
+    }
 
     if (req.method === 'GET' && url.pathname === '/api/snapshot') {
       const daysParam = url.searchParams.get('days') || '30';
@@ -181,9 +241,8 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'POST' && url.pathname === '/api/launch-widget') {
-      const result = launchFloatingBall();
-      const unsupportedStatus = process.platform === 'darwin' ? 501 : 500;
-      return sendJson(res, result.ok ? 200 : unsupportedStatus, result, language);
+      const result = await launchFloatingBall(server.address().port);
+      return sendJson(res, result.ok ? 200 : 500, result, language);
     }
 
     if (req.method === 'GET' && (url.pathname === '/voxel-orb.ico' || url.pathname === '/favicon.ico')) {
@@ -201,6 +260,11 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
       const htmlPath = path.join(PUBLIC_DIR, 'index.html');
       let content = fs.readFileSync(htmlPath, 'utf8').replace('<html lang="zh-CN">', `<html lang="${language === 'ja' ? 'ja' : 'zh-CN'}">`);
+      if (process.platform === 'darwin') {
+        content = content
+          .replace('title="启动或呼出 Windows 桌面置顶实时监控悬浮球"', 'title="打开 macOS 桌面组件"')
+          .replace('<span class="widget-label">Windows 任务栏组件</span>', '<span class="widget-label">macOS 桌面组件</span>');
+      }
       content = localizeDashboardHtml(content, language);
       if (language === 'ja') content = content.replace('<title>AI USAGE // Google DeepMind Genie Style Dashboard</title>', '<title>AI利用状況 // Google DeepMind Genieスタイルのダッシュボード</title>');
       res.writeHead(200, {
@@ -248,10 +312,16 @@ function killProcessOnPort(port) {
   }
 }
 
-server.on('error', err => {
+server.on('error', async err => {
   if (err.code === 'EADDRINUSE') {
     if (process.platform === 'darwin') {
-      console.error(`  AI Usage & Quota Global Dashboard: 端口 ${PORT} 已被占用，无法启动。`);
+      if (shouldOpenWidget && await isExistingDashboard(PORT)) {
+        const result = await launchFloatingBall(PORT);
+        if (result.ok) return;
+        console.error(`  ${result.error}`);
+      } else {
+        console.error(`  AI Usage & Quota Global Dashboard: 端口 ${PORT} 已被占用，无法启动。`);
+      }
       process.exitCode = 1;
       return;
     }
@@ -272,7 +342,7 @@ server.on('error', err => {
       openBrowser(url);
     }
     if (shouldOpenWidget) {
-      launchFloatingBall();
+      void launchFloatingBall(PORT);
     }
     process.exit(0);
   } else {
@@ -282,7 +352,8 @@ server.on('error', err => {
 });
 
 server.listen(PORT, '127.0.0.1', () => {
-  const url = `http://127.0.0.1:${PORT}`;
+  const actualPort = server.address().port;
+  const url = `http://127.0.0.1:${actualPort}`;
   console.log(`================================================================`);
   console.log(`  AI Usage & Quota Global Dashboard 已启动！`);
   console.log(`  浏览器访问地址: ${url}`);
@@ -295,7 +366,8 @@ server.listen(PORT, '127.0.0.1', () => {
     openBrowser(url);
   }
   if (shouldOpenWidget) {
-    const result = launchFloatingBall();
-    if (process.platform === 'darwin') console.log(`  ${result.error}`);
+    void launchFloatingBall(actualPort).then(result => {
+      if (process.platform === 'darwin' && !result.ok) console.error(`  ${result.error}`);
+    });
   }
 });

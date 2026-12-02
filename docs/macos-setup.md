@@ -26,6 +26,33 @@ cd "$HOME/tools/ai-usage-dashboard"
 
 `stop` の効力は現在のログインセッションまでです。以後の自動起動も解除する場合は `uninstall` を使います。登録先の Node.js のパスが変わった場合は `uninstall` と `install` で再登録します。
 
+## macOS デスクトップウィジェット
+
+macOS 13 以降で利用できます。ビルドには Node.js と、Swift を含む Xcode Command Line Tools または Xcode が必要です。
+
+```sh
+./scripts/macos-ctl.sh start
+./scripts/macos-ctl.sh widget-build
+./scripts/macos-ctl.sh widget-start
+```
+
+ビルド先は `~/Applications/AI Usage Widget.app` です。Web の「表示設定」にある「macOS ウィジェット」からもアプリを開けます。`npm run widget` はサーバーを起動してアプリを開き、指定ポートでダッシュボードが稼働中ならそのサーバーを使います。既存の LaunchAgent に更新を取り込むときは `./scripts/macos-ctl.sh restart` でサーバーを再起動します。
+
+| 操作 | コマンド |
+| --- | --- |
+| アプリをビルド | `./scripts/macos-ctl.sh widget-build` |
+| ウィジェットを開く | `./scripts/macos-ctl.sh widget-start` |
+| ウィジェットの稼働確認 | `./scripts/macos-ctl.sh widget-status` |
+| ウィジェットを終了 | `./scripts/macos-ctl.sh widget-stop` |
+
+再ビルドするときは `widget-stop` で終了してから `widget-build` と `widget-start` を実行します。メニューバーまたはパネル右上の「…」から同じメニューを開き、ウィジェットの表示と非表示、詳細の開閉、デスクトップと常に手前の切り替え、操作スペース、外観、不透明度、言語を変更できます。外観はシステム設定に合わせるほか、ライトとダークを選べます。パネルをドラッグすると位置を変えられます。表示中は30秒ごとに更新し、パネルを再表示したときやスリープから復帰したときにも更新します。メニューの「今すぐ更新」「公式枠を同期」「Webダッシュボードを開く」からそれぞれの操作を実行できます。
+
+ウィジェットもログイン時に開くには、システム設定の「一般」にあるログイン項目で、「ログイン時に開く」に `AI Usage Widget.app` を追加します。LaunchAgent を登録済みであれば、サーバーもログイン時に起動します。
+
+`AI_USAGE_DASHBOARD_WIDGET_APP` に `.app` の絶対パスを設定すると、ビルドと各操作でその場所を使います。LaunchAgent の Web 起動ボタンは標準の配置先を使います。任意の配置先を Web 起動ボタンで使うには、その環境変数を設定したシェルから `npm start` でサーバーを起動します。
+
+`widget-start` の接続先は `AI_USAGE_DASHBOARD_PORT`、`PORT`、既定の `4321` の順で決まります。Web のボタンや `npm run widget` で開くと、そのダッシュボードの実際の待受ポートを使います。別のポートへ切り替えるときは、ウィジェットを終了してから開き直します。
+
 ## ログの検出と動作確認
 
 macOS の Antigravity 探索には `~/Library/Logs/Antigravity/language_server.log` と `~/Library/Application Support/Antigravity/logs/language_server.log` を使います。稼働中のデーモン情報を優先し、旧形式では `ps` を使います。Claude Desktop の履歴候補に `~/Library/Application Support/Claude/plan-usage-history.json` を追加しています。Windows では従来のログパスと探索方法が使われます。
