@@ -44,6 +44,10 @@ function translateUiText(value) {
 
 export function localizeDashboardHtml(html, language) {
   if (language !== 'ja') return html;
+  html = html
+    .replace('data-tz="Asia/Shanghai" class="active" aria-pressed="true"', 'data-tz="Asia/Shanghai" aria-pressed="false"')
+    .replace('data-tz="Asia/Tokyo" aria-pressed="false"', 'data-tz="Asia/Tokyo" class="active" aria-pressed="true"')
+    .replace(/(id="hourly-tz-label">)[^<]+/, '$1日本标准时间 UTC+9');
   return html.replace(/<!--[\s\S]*?-->|<script\b[^>]*>[\s\S]*?<\/script>|<[^>]*>|[^<]+/gi, token => {
     if (token.startsWith('<!--')) return token;
     if (/^<script\b/i.test(token)) {
@@ -95,6 +99,7 @@ export function localizeApiPayload(payload, language) {
   if (language !== 'ja' || !payload || typeof payload !== 'object') return payload;
   const clone = { ...payload };
   if (typeof payload.error === 'string') clone.error = translateJapaneseStatus(payload.error);
+  if (typeof payload.timezoneLabel === 'string') clone.timezoneLabel = translateJapaneseStatus(payload.timezoneLabel);
   const visit = value => {
     if (!value || typeof value !== 'object') return value;
     const output = Array.isArray(value) ? value.slice() : { ...value };

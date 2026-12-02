@@ -132,12 +132,25 @@ test('Japanese reset history translates collector notes and preserves custom not
   }
 });
 
-test('HTTP responses select localized HTML and Japanese dynamic error messages', async () => {
+test('HTTP responses select localized HTML and Japanese dynamic error messages', async t => {
   fs.mkdirSync(fixture, { recursive: true });
   fs.cpSync(path.join(root, 'src'), path.join(fixture, 'src'), { recursive: true });
   fs.cpSync(path.join(root, 'public'), path.join(fixture, 'public'), { recursive: true });
+  const sessions = path.join(temp, '.codex', 'sessions');
+  fs.mkdirSync(sessions, { recursive: true });
+  const timestamps = ['2026-07-31T14:59:00Z', '2026-07-31T15:01:00Z'];
+  const rollout = [
+    { timestamp: timestamps[0], type: 'session_meta', payload: { id: 'midnight' } },
+    ...timestamps.map(timestamp => ({
+      timestamp, type: 'event_msg',
+      payload: { type: 'token_count', info: { last_token_usage: { input_tokens: 10, output_tokens: 3 } } }
+    }))
+  ];
+  fs.writeFileSync(path.join(sessions, 'midnight.jsonl'), rollout.map(record => JSON.stringify(record)).join('\n') + '\n');
+  const fixtureNow = Date.parse('2026-07-31T15:02:00Z');
   const bootstrap = path.join(temp, 'bootstrap.mjs');
   fs.writeFileSync(bootstrap, `import os from 'node:os';\nimport { syncBuiltinESMExports } from 'node:module';\nos.homedir = () => ${JSON.stringify(temp)};\nsyncBuiltinESMExports();\nglobalThis.fetch = async () => { throw new Error('network disabled by isolated test'); };\nimport http from 'node:http';\nconst listen = http.Server.prototype.listen;\nhttp.Server.prototype.listen = function (...args) { this.once('listening', () => console.log('TEST_ADDRESS=' + this.address().port)); return listen.apply(this, args); };\n`);
+  fs.appendFileSync(bootstrap, `Date.now = () => ${fixtureNow};\n`);
   child = spawn(process.execPath, ['--import', bootstrap, path.join(fixture, 'src/server.mjs')], {
     cwd: fixture,
     env: { ...process.env, PORT: '0' },
@@ -162,6 +175,9 @@ test('HTTP responses select localized HTML and Japanese dynamic error messages',
   assert.match(jaHtml, /日本語/);
   assert.match(jaHtml, /稼働/);
   assert.match(jaHtml, /使用量/);
+  assert.match(jaHtml, /時間帯別の利用状況 \(<span id="hourly-tz-label">日本標準時 UTC\+9<\/span>\)/);
+  assert.match(jaHtml, /data-tz="Asia\/Tokyo" class="active" aria-pressed="true"/);
+  assert.match(jaHtml, /data-tz="Asia\/Shanghai" aria-pressed="false"/);
   assert.match(jaHtml, /quota-reset-dialog/);
   assert.match(jaHtml, /id="card-quota-claude"/);
 
@@ -170,6 +186,8 @@ test('HTTP responses select localized HTML and Japanese dynamic error messages',
   assert.equal(zh.headers.get('content-language'), 'zh-CN');
   assert.match(zhHtml, /<html lang="zh-CN">/);
   assert.match(zhHtml, /语言/);
+  assert.match(zhHtml, /id="hourly-tz-label">东八区 UTC\+8</);
+  assert.match(zhHtml, /data-tz="Asia\/Shanghai" class="active" aria-pressed="true"/);
   assert.doesNotMatch(zhHtml, /AI利用状況/);
 
   const negotiated = await request(`${baseUrl}/`, { headers: { 'Accept-Language': 'ja-JP,ja;q=0.9' } });
@@ -202,6 +220,47 @@ test('HTTP responses select localized HTML and Japanese dynamic error messages',
   assert.equal(typeof snapshot.generatedAt, 'string');
   assert.equal(typeof snapshot.totals.combined.costUsd, 'number');
   assert.ok(Array.isArray(snapshot.recentSessions));
+  assert.equal(snapshot.timezone, 'Asia/Shanghai');
+
+  await t.test('snapshots group the same turns into the requested local dates and hours', async () => {
+    const readSnapshot = async (tz, days = 'all', lang = 'zh') => {
+      const query = new URLSearchParams({ lang, tz, days });
+      const response = await request(`${baseUrl}/api/snapshot?${query}`);
+      assert.equal(response.status, 200);
+      return response.json();
+    };
+    const dailyTurns = series => series.map(day => [day.date, day.gptTurns]);
+    const hourlyTurns = data => data.hourlyCounts.filter(hour => hour.gptTurns > 0)
+      .map(hour => [hour.hour, hour.gptTurns]);
+    const [jst, shanghai, eastern] = await Promise.all([
+      readSnapshot('Asia/Tokyo', 'all', 'ja'),
+      readSnapshot('Asia/Shanghai'),
+      readSnapshot('America/New_York')
+    ]);
+
+    assert.equal(jst.timezone, 'Asia/Tokyo');
+    assert.equal(jst.timezoneLabel, '日本標準時 (JST)');
+    assert.deepEqual(hourlyTurns(jst), [[0, 1], [23, 1]]);
+    assert.deepEqual(dailyTurns(jst.dailySeries), [['2026-07-31', 1], ['2026-08-01', 1]]);
+    assert.deepEqual(dailyTurns(jst.annualDailySeries), dailyTurns(jst.dailySeries));
+    assert.equal(jst.todayStats.date, '2026-08-01');
+    assert.equal(jst.todayStats.gpt.turns, 1);
+
+    assert.equal(shanghai.timezone, 'Asia/Shanghai');
+    assert.deepEqual(hourlyTurns(shanghai), [[22, 1], [23, 1]]);
+    assert.deepEqual(dailyTurns(shanghai.dailySeries), [['2026-07-31', 2]]);
+    assert.equal(shanghai.todayStats.gpt.turns, 2);
+
+    assert.equal(eastern.timezone, 'America/New_York');
+    assert.deepEqual(hourlyTurns(eastern), [[10, 1], [11, 1]]);
+    assert.deepEqual(dailyTurns(eastern.dailySeries), [['2026-07-31', 2]]);
+
+    const today = await readSnapshot('JST', 'today', 'ja');
+    assert.equal(today.timezone, 'Asia/Tokyo');
+    assert.equal(today.totals.gpt.turns, 1);
+    assert.deepEqual(hourlyTurns(today), [[0, 1]]);
+    assert.deepEqual(dailyTurns(today.dailySeries), [['2026-08-01', 1]]);
+  });
 });
 
 async function waitForChildExit(process, timeoutMs) {
