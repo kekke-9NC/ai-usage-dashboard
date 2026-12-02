@@ -51,6 +51,22 @@ test('language negotiation defaults to Chinese and honors explicit query selecti
   assert.equal(resolveLanguage(req('/?lang=zh', 'ja')), 'zh');
 });
 
+test('Japanese dashboard translates mixed-language captions and input labels', () => {
+  const japanese = localizeDashboardHtml(html, 'ja');
+  assert.match(japanese, /<nav[^>]+aria-label="表示言語"/);
+  assert.match(japanese, /id="session-search"[^>]+placeholder="タイトル・場所・モデルで検索"/);
+  assert.match(japanese, /id="tc-model-search"[^>]+placeholder="モデル名で絞り込み"/);
+  assert.match(japanese, />利用カレンダー</);
+  assert.match(japanese, />最多月</);
+  assert.match(japanese, /data-detail-tab="tier-cost"/);
+  assert.doesNotMatch(japanese, /3つの表|>Most active month<|>Activity Calendar</);
+  assert.equal(localizeDashboardHtml(html, 'zh'), html);
+
+  const markup = '<input title="筛选模型名称" placeholder="筛选模型名称..." data-placeholder="筛选模型名称...">';
+  assert.equal(localizeDashboardHtml(markup, 'ja'),
+    '<input title="モデル名で絞り込む" placeholder="モデル名で絞り込み" data-placeholder="筛选模型名称...">');
+});
+
 test('Japanese translation preserves machine and user data while localizing presentation strings', () => {
   const payload = {
     ok: true,
@@ -70,6 +86,41 @@ test('Japanese translation preserves machine and user data while localizing pres
   assert.equal(localized.accountName, payload.accountName);
   assert.equal(localizeApiPayload(payload, 'zh'), payload);
   assert.equal(translateJapaneseStatus('Missing platform'), 'プラットフォームを指定してください');
+});
+
+test('Japanese reset history translates collector notes and preserves custom notes', () => {
+  const cases = [
+    ['7d', 'in_cycle', '自动检测到官方周内重置 (77.5% → 11%)，自然重置时间不变', '7日枠の途中で公式リセットを検出 (77.5% → 11%)、予定時刻は変更なし'],
+    ['5h', 'in_cycle', '5H 窗口官方回血重置 (75% → 10%)', '5時間枠の公式リセットを検出 (75% → 10%)'],
+    ['5h', 'recalculate', '5H 窗口官方重算重置时间 (11:14 → 13:18 UTC)', '5時間枠の公式リセット時刻の変更を検出 (11:14 → 13:18 UTC)'],
+    ['7d', 'recalculate', '自动检测到官方重算重置时间 (12-02T11:14 → 12-08T13:18 UTC)', '7日枠の公式リセット時刻の変更を検出 (12-02T11:14 → 12-08T13:18 UTC)'],
+    ['7d', 'recalculate', '自动检测到新周期重新锚定 (12-08T13:18 UTC)', '7日枠の新しいリセット予定時刻を検出 (12-08T13:18 UTC)']
+  ];
+  const events = cases.map(([window, mode, note]) => ({ window, mode, source: 'auto', note, prevUsedPct: 77.5 }));
+  const expected = events.map((event, index) => ({ ...event, note: cases[index][3] }));
+  const custom = [
+    { ...events[0], source: 'manual' },
+    { ...events[0], note: '用户输入的原文' },
+    { ...events[0], note: events[0].note + ' · 补充说明' }
+  ];
+  const payload = { quotaResets: { gpt: { events: [...events, ...custom] } } };
+  const original = structuredClone(payload);
+  assert.deepEqual(localizeApiPayload(payload, 'ja').quotaResets.gpt.events, [...expected, ...custom]);
+  assert.deepEqual(payload, original);
+  assert.equal(localizeApiPayload(payload, 'zh'), payload);
+
+  const statusCases = [
+    ['已自动识别周内重置 (自 11:14:08 起重算消耗 · 原自然重置时间不变)', '週内リセットを検出。11:14:08から使用量を再集計（予定時刻は変更なし）'],
+    ['已自动识别完全重置 (自 11:14:08 起重算新自然重置周期)', '利用枠の全面リセットを検出。11:14:08から新しい集計期間を開始'],
+    ['检测到采样周内重置 (自 11:14:08 起算 · 原自然重置时间不变)', '使用量の記録から週内リセットを検出。11:14:08から再集計（予定時刻は変更なし）'],
+    ['当前周期为重置后重新计算的自然周期', 'リセット後に再計算した集計期間']
+  ];
+  for (const [note, translated] of statusCases) {
+    const resetInfo = { source: 'auto', note, lastEvent: events[0] };
+    const payload = { quotaStatus: { gpt: { sevenDay: { resetInfo } } } };
+    assert.deepEqual(localizeApiPayload(payload, 'ja').quotaStatus.gpt.sevenDay.resetInfo,
+      { ...resetInfo, note: translated, lastEvent: expected[0] });
+  }
 });
 
 test('HTTP responses select localized HTML and Japanese dynamic error messages', async () => {
