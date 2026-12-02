@@ -102,3 +102,23 @@ test('legacy average speed is measured when positive without timedTurns; zero re
 test('tier sorting keeps fixed cost, displayed model name, and stable key tie breakers', () => {
   assert.match(html, /table === 'tier'[\s\S]*?\{ key: '__cost', direction: 'desc' \}, \{ key: '__name', direction: 'asc', text: true \}, \{ key: '__stable', direction: 'asc', text: true \}/);
 });
+
+
+test('dynamic tier sort waits for an explicit dataset before restoring the saved key', () => {
+  const start = html.indexOf('    function currentSort(table, dataset) {');
+  const end = html.indexOf('    function compareSortRows', start);
+  assert.ok(start >= 0 && end > start, 'currentSort function exists');
+  const context = {
+    detailSorts: { tier: { key: 'tier:dynamic-model', direction: 'asc' } },
+    SORT_DEFAULTS: { tier: ['totalCost', 'desc'] },
+    getFilteredTierDataset() { throw new Error('startup must not read tier module state'); }
+  };
+  vm.runInNewContext(`${html.slice(start, end)}\nthis.currentSort = currentSort;`, context);
+
+  const readSort = (...args) => JSON.parse(JSON.stringify(context.currentSort(...args)));
+  assert.deepEqual(readSort('tier'), { key: 'totalCost', direction: 'desc' });
+  assert.deepEqual(readSort('tier', { availableTiers: [] }), { key: 'totalCost', direction: 'desc' });
+  assert.deepEqual(readSort('tier', { availableTiers: [{ key: 'dynamic-model' }] }),
+    { key: 'tier:dynamic-model', direction: 'asc' });
+  assert.deepEqual(JSON.parse(JSON.stringify(context.detailSorts.tier)), { key: 'tier:dynamic-model', direction: 'asc' });
+});

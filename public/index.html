@@ -4976,7 +4976,7 @@ SOFTWARE.
     function currentSort(table, dataset) {
       const state = detailSorts[table] || { key: SORT_DEFAULTS[table][0], direction: SORT_DEFAULTS[table][1] };
       if (table === 'tier' && state.key.startsWith('tier:')) {
-        const available = (dataset || getFilteredTierDataset())?.availableTiers || [];
+        const available = dataset?.availableTiers || [];
         if (!available.some(tier => `tier:${tier.key}` === state.key)) return { key: 'totalCost', direction: 'desc' };
       }
       return state;
