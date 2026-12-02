@@ -317,9 +317,21 @@
       gap: 0.45rem;
     }
 
-    @media (max-width: 1320px) {
+    @media (721px <= width < 1180px) {
       .kpi-strip {
-        grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+      }
+      .kpi-strip > .kpi-card {
+        grid-column: span 3;
+      }
+      .kpi-strip > .kpi-card:nth-last-child(-n + 3) {
+        grid-column: span 4;
+      }
+    }
+
+    @media (max-width: 720px) {
+      .kpi-strip {
+        grid-template-columns: repeat(auto-fit, minmax(min(185px, 100%), 1fr));
       }
     }
 
@@ -334,6 +346,7 @@
       justify-content: space-between;
       gap: 0.16rem;
       min-inline-size: 0;
+      overflow-wrap: anywhere;
       cursor: default;
       transition: border-color 0.16s ease;
     }
@@ -349,13 +362,13 @@
 
     .kpi-top {
       display: flex;
+      flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
       gap: 0.35rem;
       font-size: 0.72rem;
       color: var(--text-secondary);
       font-weight: 600;
-      white-space: nowrap;
     }
 
     .kpi-top-label {
@@ -384,6 +397,7 @@
 
     .kpi-value-row {
       display: flex;
+      flex-wrap: wrap;
       align-items: baseline;
       justify-content: space-between;
       gap: 0.35rem;
@@ -397,7 +411,6 @@
       color: var(--text-primary);
       font-variant-numeric: tabular-nums;
       letter-spacing: -0.03em;
-      white-space: nowrap;
     }
 
     .kpi-value-sub {
@@ -406,7 +419,6 @@
       font-weight: 600;
       color: var(--text-secondary);
       font-variant-numeric: tabular-nums;
-      white-space: nowrap;
     }
 
     .kpi-sub {
@@ -414,9 +426,6 @@
       font-size: 0.67rem;
       color: var(--text-dim);
       font-variant-numeric: tabular-nums;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
     }
 
     /* Layer 2: Main Split Cockpit Body (Left Quota Column vs Right Charts Column) */
@@ -439,7 +448,7 @@
     /* Left Quota Column: 3 Vendor Cards (Claude, GPT/Codex, Antigravity) + Activity Heatmap */
     .quota-column {
       flex: 5.2;
-      min-inline-size: 350px;
+      min-inline-size: min(350px, 100%);
       display: flex;
       flex-direction: column;
       gap: 0.42rem;
@@ -463,7 +472,7 @@
 
     .quota-bars-grid {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 0.38rem;
     }
 
@@ -474,7 +483,7 @@
     }
 
     #card-daily-heatmap {
-      flex: 1 1 auto;
+      flex: 1 0 auto;
       justify-content: space-between;
       min-block-size: 148px;
     }
@@ -488,8 +497,10 @@
 
     .pool-subgroup-title {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
+      gap: 0.2rem 0.35rem;
       font-size: 0.66rem;
       padding-inline: 0.15rem;
       color: var(--text-secondary);
@@ -600,9 +611,10 @@
 
     .activity-stat-box {
       display: flex;
+      flex-wrap: wrap;
       align-items: baseline;
       justify-content: space-between;
-      gap: 0.25rem;
+      gap: 0.12rem 0.25rem;
       background: var(--bg-pod);
       border: 1px solid var(--voxel-border);
       border-radius: var(--r-ctrl);
@@ -613,7 +625,6 @@
     .act-stat-label {
       font-size: 0.62rem;
       color: var(--text-secondary);
-      white-space: nowrap;
     }
 
     .act-stat-value {
@@ -621,9 +632,10 @@
       font-size: 0.68rem;
       font-weight: 600;
       color: var(--text-primary);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+    }
+
+    .act-stat-label, .act-stat-value {
+      overflow-wrap: anywhere;
     }
 
     .activity-legend {
@@ -658,7 +670,7 @@
     /* Right Charts Column: 2 Stacked Cards (Top: Daily, Bottom: 24h) */
     .charts-column {
       flex: 7;
-      min-inline-size: 380px;
+      min-inline-size: min(380px, 100%);
       display: flex;
       flex-direction: column;
       min-block-size: 0;
@@ -670,7 +682,7 @@
       display: flex;
       flex-direction: column;
       min-inline-size: 0;
-      min-block-size: 0;
+      min-block-size: min-content;
       position: relative;
       overflow: hidden;
       flex: 1;
@@ -817,26 +829,26 @@
       justify-content: space-between;
       align-items: center;
       gap: 0.35rem;
-      flex-wrap: nowrap;
+      flex-wrap: wrap;
       min-inline-size: 0;
     }
 
     .platform-title {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: 0.4rem;
       font-size: 0.82rem;
       font-weight: 700;
       letter-spacing: -0.01em;
-      white-space: nowrap;
-      min-inline-size: 0;
+      overflow-wrap: anywhere;
     }
 
     .quota-header-right {
       display: flex;
       align-items: center;
       gap: 0.32rem;
-      flex-wrap: nowrap;
+      flex-wrap: wrap;
       min-inline-size: 0;
     }
 
@@ -908,10 +920,10 @@
 
     .meter-top {
       display: flex;
+      flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
       gap: 0.25rem;
-      white-space: nowrap;
     }
 
     .meter-title {
@@ -919,6 +931,7 @@
       font-weight: 600;
       color: var(--text-secondary);
       display: inline-flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: 0.28rem;
     }
@@ -929,6 +942,7 @@
       font-weight: 600;
       color: var(--text-primary);
       font-variant-numeric: tabular-nums;
+      white-space: nowrap;
     }
 
     .btn-weekly-breakdown {
@@ -1019,29 +1033,20 @@
       justify-content: space-between;
       gap: 0.16rem;
       min-inline-size: 0;
-      overflow: hidden;
+      overflow-wrap: anywhere;
     }
     .wb-kpi-label {
       font-size: 0.66rem;
       color: var(--text-secondary);
       font-weight: 600;
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 0.35rem;
       min-inline-size: 0;
-      white-space: nowrap;
-    }
-    .wb-kpi-label > span:first-child {
-      flex-shrink: 0;
-      white-space: nowrap;
     }
     #wb-plan-tag {
-      max-inline-size: 86px;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      flex-shrink: 1;
       font-size: 0.6rem;
       padding: 0.04rem 0.32rem;
     }
@@ -1051,17 +1056,11 @@
       font-weight: 800;
       color: var(--text-primary);
       font-variant-numeric: tabular-nums;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
     }
     .wb-kpi-sub {
       font-family: var(--font-mono);
       font-size: 0.62rem;
       color: var(--text-dim);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
     }
     .wb-bar-wrap {
       display: flex;
@@ -1201,6 +1200,7 @@
 
     .meter-meta {
       display: flex;
+      flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
       gap: 0.25rem;
@@ -1208,7 +1208,7 @@
       font-size: 0.65rem;
       color: var(--text-dim);
       font-variant-numeric: tabular-nums;
-      white-space: nowrap;
+      overflow-wrap: anywhere;
     }
 
     .meter-reset-tag {
@@ -1218,6 +1218,7 @@
       padding: 0.04rem 0.38rem;
       border-radius: var(--r-tag);
       border: 1px solid var(--voxel-border);
+      white-space: nowrap;
     }
 
     /* Section Headers */
@@ -1225,6 +1226,7 @@
     .section-header {
       flex-shrink: 0;
       display: flex;
+      flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
       gap: 0.5rem;
@@ -1235,10 +1237,28 @@
       font-size: 0.82rem;
       font-weight: 700;
       letter-spacing: -0.01em;
+      overflow-wrap: anywhere;
+    }
+
+    .chart-heading, .chart-controls {
       display: flex;
       align-items: center;
       gap: 0.4rem;
+      min-inline-size: 0;
+    }
+
+    .chart-controls, .chart-legend, #chart-metric-toggle {
+      flex-wrap: wrap;
+    }
+
+    .chart-summary, .chart-legend-item {
       white-space: nowrap;
+    }
+
+    .chart-legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
     }
 
     .chart-meta-pill {
@@ -1265,6 +1285,7 @@
       padding: 0.35rem 0.5rem;
       position: relative;
       overflow: hidden;
+      contain: size;
     }
 
     .chart-stage svg {
@@ -1423,14 +1444,21 @@
     .table-scroll {
       flex: 1;
       min-block-size: 0;
-      overflow-y: auto;
-      overflow-x: auto;
+      min-inline-size: 0;
+      overflow: auto;
+      overscroll-behavior-inline: contain;
       scrollbar-width: thin;
+      scrollbar-color: var(--text-muted) var(--bg-pod);
+    }
+
+    .table-scroll:focus-visible {
+      outline-offset: -2px;
     }
 
     table {
       inline-size: 100%;
-      border-collapse: collapse;
+      border-collapse: separate;
+      border-spacing: 0;
       font-size: 0.75rem;
     }
 
@@ -1452,7 +1480,7 @@
       color: var(--text-secondary);
       padding: 0.42rem 0.5rem;
       border-block-end: 2px solid var(--voxel-border);
-      white-space: nowrap;
+      white-space: normal;
       font-size: 0.71rem;
     }
 
@@ -1465,6 +1493,11 @@
 
     tbody tr:hover {
       background-color: var(--bg-pod-hover);
+    }
+
+    #wb-daily-table td:nth-child(5) {
+      min-inline-size: 12rem;
+      white-space: normal;
     }
 
     th.num, td.num {
@@ -1818,12 +1851,24 @@
     .dialog-header h2 {
       font-size: 1rem;
       font-weight: 700;
-      display: flex;
-      align-items: center;
-      gap: 0.45rem;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      overflow-wrap: anywhere;
+    }
+
+    .dialog-header .segmented {
+      flex-wrap: wrap;
+    }
+
+    .dialog-maximize svg {
+      display: block;
+    }
+
+    .dialog-maximize .icon-restore,
+    .is-maximized .dialog-maximize .icon-maximize {
+      display: none;
+    }
+
+    .is-maximized .dialog-maximize .icon-restore {
+      display: block;
     }
 
     /* 12-Column Grid Utility Classes */
@@ -2692,13 +2737,18 @@
         <!-- Top Right: Daily Chart -->
         <article class="voxel-panel chart-card" id="card-chart-daily">
           <div class="section-header">
-            <div style="display: flex; align-items: center; gap: 0.4rem;">
+            <div class="chart-heading">
               <span class="panel-drag-handle">⠿</span>
               <h2 class="section-title">每日消耗趋势 (Claude vs AGY vs GPT vs 第三方API)</h2>
             </div>
-            <div style="display: flex; align-items: center; gap: 0.45rem;">
-              <span class="chart-meta-pill" id="daily-chart-summary">--</span>
-              <span class="chart-meta-pill"><span class="dot dot-claude"></span>Claude <span class="dot dot-agy" style="margin-left:4px;"></span>AGY <span class="dot dot-gpt" style="margin-left:4px;"></span>GPT <span class="dot dot-api" style="margin-left:4px;"></span>第三方API</span>
+            <div class="chart-controls">
+              <span class="chart-meta-pill chart-summary" id="daily-chart-summary">--</span>
+              <span class="chart-meta-pill chart-legend">
+                <span class="chart-legend-item"><span class="dot dot-claude"></span>Claude</span>
+                <span class="chart-legend-item"><span class="dot dot-agy"></span>AGY</span>
+                <span class="chart-legend-item"><span class="dot dot-gpt"></span>GPT</span>
+                <span class="chart-legend-item"><span class="dot dot-api"></span>第三方API</span>
+              </span>
               <div class="segmented" id="chart-metric-toggle">
                 <button type="button" data-metric="cost" class="active">额度($)</button>
                 <button type="button" data-metric="tokens">Token</button>
@@ -2716,13 +2766,17 @@
         <!-- Bottom Right: 24h Hourly Chart -->
         <article class="voxel-panel chart-card" id="card-chart-hourly">
           <div class="section-header">
-            <div style="display: flex; align-items: center; gap: 0.4rem;">
+            <div class="chart-heading">
               <span class="panel-drag-handle">⠿</span>
               <h2 class="section-title">24h 时段活跃分布 (<span id="hourly-tz-label">东八区 UTC+8</span>)</h2>
             </div>
-            <div style="display: flex; align-items: center; gap: 0.45rem;">
-              <span class="chart-meta-pill" id="hourly-chart-summary">--</span>
-              <span class="chart-meta-pill"><span class="dot dot-claude"></span>Claude <span class="dot dot-agy" style="margin-left:4px;"></span>AGY <span class="dot dot-gpt" style="margin-left:4px;"></span>GPT</span>
+            <div class="chart-controls">
+              <span class="chart-meta-pill chart-summary" id="hourly-chart-summary">--</span>
+              <span class="chart-meta-pill chart-legend">
+                <span class="chart-legend-item"><span class="dot dot-claude"></span>Claude</span>
+                <span class="chart-legend-item"><span class="dot dot-agy"></span>AGY</span>
+                <span class="chart-legend-item"><span class="dot dot-gpt"></span>GPT</span>
+              </span>
             </div>
           </div>
           <div class="chart-stage" id="hourly-chart-container"></div>
@@ -2758,7 +2812,7 @@
   <!-- Native Modal Dialog for Image 2 Detailed Breakdown Tables (Windowed Draggable & Resizable) -->
   <dialog id="details-dialog" closedby="any" aria-labelledby="details-dialog-title">
     <div class="dialog-header" id="details-dialog-header">
-      <div style="display: flex; align-items: center; gap: 0.5rem; min-inline-size: 0;">
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; min-inline-size: 0;">
         <h2 id="details-dialog-title">📦 模型、工作区、活跃会话与档位成本明细 (可拖拽标题栏)</h2>
         <span class="roi-pill" id="details-cache-hit-pill" style="flex-shrink: 0;" title="当前筛选范围 Prompt 缓存命中率">缓存命中 --%</span>
       </div>
@@ -2770,7 +2824,12 @@
           <button type="button" data-detail-tab="sessions">💬 最近活跃会话</button>
           <button type="button" data-detail-tab="tier-cost">📈 档位成本</button>
         </div>
-        <button type="button" class="btn" id="btn-maximize-details" title="最大化 / 还原窗口">🗖</button>
+        <button type="button" class="btn dialog-maximize" id="btn-maximize-details" aria-label="最大化 / 还原窗口" aria-pressed="false" title="最大化 / 还原窗口">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+            <path class="icon-maximize" d="M2.5 2.5h11v11h-11z" />
+            <path class="icon-restore" d="M2.5 5.5h8v8h-8zM5.5 5.5v-3h8v8h-3" />
+          </svg>
+        </button>
         <button type="button" class="btn" id="btn-close-details" aria-label="关闭明细弹窗">✕</button>
       </div>
     </div>
@@ -3043,7 +3102,7 @@
           🔌 Claude Code StatusLine 实时配额钩子 (可选增强)
         </div>
         <p style="font-size: 0.74rem; color: var(--text-secondary); margin-block-end: 0.4rem;">
-          仪表盘已自动直连 Claude Desktop <code>plan-usage-history.json</code> 与 Antigravity <code>LanguageServer</code>；如需 CLI 推送，可加入 <code>~/.claude/settings.json</code>：
+          仪表盘已自动直连 Claude Desktop <code>plan-usage-history.json</code> 与 Antigravity <code>LanguageServer</code>。如需 CLI 推送，可将以下内容加入 <code>~/.claude/settings.json</code> 文件。
         </p>
         <pre class="code-box" id="snippet-claude-statusline"></pre>
       </div>
@@ -3066,7 +3125,12 @@
           <button type="button" data-weekly-pool="agy-gemini">🟦 AGY Gemini 周额度</button>
           <button type="button" data-weekly-pool="agy-tp">🟪 AGY 第三方周额度</button>
         </div>
-        <button type="button" class="btn" id="btn-maximize-weekly" title="最大化 / 还原窗口">🗖</button>
+        <button type="button" class="btn dialog-maximize" id="btn-maximize-weekly" aria-label="最大化 / 还原窗口" aria-pressed="false" title="最大化 / 还原窗口">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+            <path class="icon-maximize" d="M2.5 2.5h11v11h-11z" />
+            <path class="icon-restore" d="M2.5 5.5h8v8h-8zM5.5 5.5v-3h8v8h-3" />
+          </svg>
+        </button>
         <button type="button" class="btn" id="btn-close-weekly" aria-label="关闭周额度每日统计弹窗">✕</button>
       </div>
     </div>
@@ -3334,14 +3398,19 @@
       return String(val);
     };
 
-    const fmtUsd = n => '$' + Number(n || 0).toFixed(2);
+    const fmtUsd = (n, digits = 2) => {
+      const amount = Number(n || 0).toFixed(digits);
+      return '$' + (dashboardLanguage === 'ja'
+        ? amount.replace(/^-?\d+/, integer => integer.replace(/\B(?=(?:\d{3})+(?!\d))/g, ','))
+        : amount);
+    };
     const fmtTps = n => (n && n > 0 ? `${Number(n).toFixed(1)} tok/s` : '--');
     const fmtUsdShort = n => {
       const val = Number(n || 0);
-      if (val >= 100) return '$' + Math.round(val);
-      if (val >= 10) return '$' + val.toFixed(1);
-      return '$' + val.toFixed(2);
+      if (val >= 100) return fmtUsd(Math.round(val), 0);
+      return fmtUsd(val, val >= 10 ? 1 : 2);
     };
+    const fmtRoi = multiplier => dashboardLanguage === 'ja' ? Math.round(multiplier * 10) / 10 : multiplier;
 
     const fmtRelativeTime = iso => {
       if (!iso) return '--';
@@ -3350,7 +3419,7 @@
       if (mins < 1) return '刚刚';
       if (mins < 60) return `${mins}分前`;
       const hrs = Math.floor(mins / 60);
-      if (hrs < 24) return `${hrs}h前`;
+      if (hrs < 24) return `${hrs}${dashboardLanguage === 'ja' ? '時間前' : 'h前'}`;
       const days = Math.floor(hrs / 24);
       return `${days}天前`;
     };
@@ -3363,6 +3432,11 @@
       const days = Math.floor(totalMins / (60 * 24));
       const hrs = Math.floor((totalMins % (60 * 24)) / 60);
       const mins = totalMins % 60;
+      if (dashboardLanguage === 'ja') {
+        if (days > 0) return `⏳ ${days}日${hrs}時間`;
+        if (hrs > 0) return `⏳ ${hrs}時間${mins}分`;
+        return `⏳ ${mins}分`;
+      }
       if (days > 0) return `⏳ ${days}d ${hrs}h`;
       if (hrs > 0) return `⏳ ${hrs}h ${mins}m`;
       return `⏳ ${mins}m`;
@@ -3876,7 +3950,7 @@
       document.getElementById('claude-30d-inline').textContent =
         `30d: ${fmtUsdShort(cq.thirtyDay.costUsd)} (${cq.thirtyDay.turns.toLocaleString()}轮 · ${fmtTokens(cq.thirtyDay.totalTokens)})`;
       document.getElementById('claude-roi-badge').textContent =
-        `回本 ${cq.thirtyDay.roiMultiplier}x`;
+        `回本 ${fmtRoi(cq.thirtyDay.roiMultiplier)}x`;
 
       document.getElementById('claude-5h-pct').textContent =
         `已用 ${cq.fiveHour.usedPercentage}% · 剩 ${Math.round(cq.fiveHour.remainingPercentage)}%`;
@@ -3901,7 +3975,7 @@
       document.getElementById('agy-30d-inline').textContent =
         `30d: ${fmtUsdShort(aq.thirtyDay.costUsd)} (${aq.thirtyDay.turns.toLocaleString()}轮 · ${fmtTokens(aq.thirtyDay.totalTokens)})`;
       document.getElementById('agy-roi-badge').textContent =
-        `回本 ${aq.thirtyDay.roiMultiplier}x`;
+        `回本 ${fmtRoi(aq.thirtyDay.roiMultiplier)}x`;
 
       const agy5hRem = aq.fiveHour.nativeRemainingPct ?? Math.round(aq.fiveHour.remainingPercentage);
       document.getElementById('agy-5h-pct').textContent =
@@ -3951,7 +4025,7 @@
         document.getElementById('gpt-30d-inline').textContent =
           `30d: ${fmtUsdShort(gq.thirtyDay.costUsd)} (${gq.thirtyDay.turns.toLocaleString()}轮 · ${fmtTokens(gq.thirtyDay.totalTokens)})`;
         document.getElementById('gpt-roi-badge').textContent =
-          `回本 ${gq.thirtyDay.roiMultiplier}x`;
+          `回本 ${fmtRoi(gq.thirtyDay.roiMultiplier)}x`;
 
         document.getElementById('gpt-5h-pct').textContent =
           `已用 ${gq.fiveHour.usedPercentage}% · 剩 ${Math.round(gq.fiveHour.remainingPercentage)}%`;
@@ -4020,7 +4094,6 @@
 
     function renderDailyHeatmap() {
       const container = document.getElementById('daily-heatmap-container');
-      const scrollWrapper = document.getElementById('heatmap-scroll-wrapper');
       const statMonth = document.getElementById('act-most-active-month');
       const statDay = document.getElementById('act-most-active-day');
       const statLongest = document.getElementById('act-longest-streak');
@@ -4105,7 +4178,9 @@
               maxDayObj = {
                 date: dStr,
                 val,
-                displayDate: cur.toLocaleString(dashboardDateLocale, { month: 'short', day: 'numeric', year: 'numeric' })
+                displayDate: cur.toLocaleString(dashboardDateLocale, {
+                  month: 'short', day: 'numeric', year: dashboardLanguage === 'ja' ? undefined : 'numeric'
+                })
               };
             }
 
@@ -4148,7 +4223,7 @@
       }
 
       // Most active month calculation
-      let mostActiveMonth = 'None';
+      let mostActiveMonth;
       let maxMonthSum = 0;
       for (const [m, v] of Object.entries(monthSums)) {
         if (v > maxMonthSum) {
@@ -4158,12 +4233,15 @@
       }
 
       // Populate 4 Summary Stats matching reference style
-      if (statMonth) statMonth.textContent = maxMonthSum > 0 ? mostActiveMonth : 'None';
+      const noActivity = dashboardLanguage === 'ja' ? 'なし' : 'None';
+      const dayUnit = dashboardLanguage === 'ja' ? '日' : ' days';
+      if (statMonth) statMonth.textContent = mostActiveMonth ?? noActivity;
       if (statDay) {
-        statDay.textContent = maxDayObj ? maxDayObj.displayDate : 'None';
+        statDay.textContent = maxDayObj?.displayDate ?? noActivity;
+        statDay.title = maxDayObj?.date ?? '';
       }
-      if (statLongest) statLongest.textContent = `${longestStreak} days`;
-      if (statCurrent) statCurrent.textContent = `${currentStreak} days`;
+      if (statLongest) statLongest.textContent = `${longestStreak}${dayUnit}`;
+      if (statCurrent) statCurrent.textContent = `${currentStreak}${dayUnit}`;
 
       // Month labels on top (aligned to week index, full 52-week span)
       const startX = 28;
@@ -4259,7 +4337,7 @@
               <div class="voxel-tip-body">
                 <div class="tip-row">
                   <span class="tip-label">当日等价总额</span>
-                  <span class="tip-val" style="color:var(--text-primary);font-weight:700;">$${totCost.toFixed(2)}</span>
+                  <span class="tip-val" style="color:var(--text-primary);font-weight:700;">${fmtUsd(totCost)}</span>
                 </div>
                 <div class="tip-row">
                   <span class="tip-label">🟧 Claude Code</span>
@@ -4333,7 +4411,7 @@
 
       const w = Math.max(340, container.clientWidth - 10);
       const h = Math.max(110, container.clientHeight - 8);
-      const padL = 44;
+      const padL = 54;
       const padR = 14;
       const padT = 14;
       const padB = 22;
@@ -4448,7 +4526,7 @@
 
       const fmtAxis = v => {
         if (selectedChartMetric === 'tps') return Math.round(v) + '/s';
-        if (selectedChartMetric === 'cost') return '$' + (v >= 10 ? Math.round(v) : v.toFixed(1));
+        if (selectedChartMetric === 'cost') return v >= 10 ? fmtUsd(Math.round(v), 0) : fmtUsd(v, 1);
         if (selectedChartMetric === 'tokens') return fmtTokens(v);
         return Math.round(v);
       };
@@ -4504,28 +4582,28 @@
             </div>
             <div class="tip-row">
               <span class="tip-label">🟧 Claude Code</span>
-              <span class="tip-val">$${d.claudeCostUsd.toFixed(2)} <span style="color:var(--text-secondary);font-size:0.68rem;">(${cPct}%)</span></span>
+              <span class="tip-val">${fmtUsd(d.claudeCostUsd)} <span style="color:var(--text-secondary);font-size:0.68rem;">(${cPct}%)</span></span>
             </div>
             <div class="tip-row" style="font-size:0.68rem; color:var(--text-secondary); margin-inline-start:1.2rem;">
               <span>${d.claudeTurns} 轮 · ${fmtTokens(d.claudeTokens)} Tok${d.claudeAvgTps > 0 ? ` · ⚡${d.claudeAvgTps} tok/s (峰 ${d.claudePeakTps})` : ''}</span>
             </div>
             <div class="tip-row">
               <span class="tip-label">🟦 Antigravity</span>
-              <span class="tip-val">$${d.agyCostUsd.toFixed(2)} <span style="color:var(--text-secondary);font-size:0.68rem;">(${aPct}%)</span></span>
+              <span class="tip-val">${fmtUsd(d.agyCostUsd)} <span style="color:var(--text-secondary);font-size:0.68rem;">(${aPct}%)</span></span>
             </div>
             <div class="tip-row" style="font-size:0.68rem; color:var(--text-secondary); margin-inline-start:1.2rem;">
               <span>${d.agyTurns} 轮 · ${fmtTokens(d.agyTokens)} Tok${d.agyAvgTps > 0 ? ` · ⚡${d.agyAvgTps} tok/s` : ''}</span>
             </div>
             <div class="tip-row">
               <span class="tip-label">🟩 OpenAI / GPT</span>
-              <span class="tip-val">$${gCost.toFixed(2)} <span style="color:var(--text-secondary);font-size:0.68rem;">(${gPct}%)</span></span>
+              <span class="tip-val">${fmtUsd(gCost)} <span style="color:var(--text-secondary);font-size:0.68rem;">(${gPct}%)</span></span>
             </div>
             <div class="tip-row" style="font-size:0.68rem; color:var(--text-secondary); margin-inline-start:1.2rem;">
               <span>${gTurns} 轮 · ${fmtTokens(gTokens)} Tok${d.gptAvgTps > 0 ? ` · ⚡${d.gptAvgTps} tok/s` : ''}</span>
             </div>
             <div class="tip-row">
               <span class="tip-label"><span class="dot dot-api" style="margin-inline-end:0.35rem;"></span>第三方 API</span>
-              <span class="tip-val">$${xCost.toFixed(2)} <span style="color:var(--text-secondary);font-size:0.68rem;">(${xPct}%)</span></span>
+              <span class="tip-val">${fmtUsd(xCost)} <span style="color:var(--text-secondary);font-size:0.68rem;">(${xPct}%)</span></span>
             </div>
             <div class="tip-row" style="font-size:0.68rem; color:var(--text-secondary); margin-inline-start:1.2rem;">
               <span>${xTurns} 轮 · ${fmtTokens(xTokens)} Tok${xAvgTps > 0 ? ` · ⚡${xAvgTps} tok/s${xPeakTps > 0 ? ` (峰 ${xPeakTps})` : ''}` : ''}</span>
@@ -4538,7 +4616,7 @@
             </div>
             <div class="tip-row tip-total">
               <span class="tip-label">💰 当日等价总值</span>
-              <span class="tip-val" style="color:var(--today-color); font-size:0.86rem;">$${totalCost.toFixed(2)}</span>
+              <span class="tip-val" style="color:var(--today-color); font-size:0.86rem;">${fmtUsd(totalCost)}</span>
             </div>
             <div class="tip-row" style="font-size:0.7rem;">
               <span class="tip-label">⚡ 吞吐总量</span>
@@ -4582,7 +4660,8 @@
         }
       }
 
-      document.getElementById('hourly-chart-summary').textContent = `高峰 ${String(peakHour).padStart(2, '0')}:00 (${maxTurns}轮)`;
+      const peakTurns = dashboardLanguage === 'ja' ? maxTurns.toLocaleString('ja-JP') : maxTurns;
+      document.getElementById('hourly-chart-summary').textContent = `高峰 ${String(peakHour).padStart(2, '0')}:00 (${peakTurns}轮)`;
 
       const step = plotW / 24;
       const barW = Math.max(6, Math.min(18, step * 0.62));
@@ -4746,6 +4825,12 @@
       return `<td class="num" title="${title}">${pct}%</td>`;
     }
 
+    function displayWorkspace({ projectPath, projectLabel }) {
+      return dashboardLanguage === 'ja' && !projectPath && projectLabel === '未指定工作区 (Global)'
+        ? 'ワークスペース未指定'
+        : projectLabel;
+    }
+
     function renderTables() {
       const todayDate = currentSnapshot.todayStats?.date || '';
       const activeTotals = getSelectedTotals(currentSnapshot.totals);
@@ -4813,7 +4898,7 @@
           .map(
             p => `
         <tr>
-          <td style="font-weight: 700;" class="truncate-cell" title="${p.projectPath || p.projectLabel}">${p.projectLabel}</td>
+          <td style="font-weight: 700;" class="truncate-cell" title="${p.projectPath || displayWorkspace(p)}">${displayWorkspace(p)}</td>
           <td class="num">${p.sessionsCount}/${p.turns}</td>
           <td class="num">${fmtTokens(p.totalTokens)}</td>
           ${renderCacheHitCell(p.cacheHitRate, p.cacheReadTokens, p.cacheSavingsUsd)}
@@ -4830,6 +4915,7 @@
         return (
           s.title.toLowerCase().includes(q) ||
           s.projectLabel.toLowerCase().includes(q) ||
+          displayWorkspace(s).toLowerCase().includes(q) ||
           s.models.some(m => m.toLowerCase().includes(q))
         );
       });
@@ -4856,7 +4942,7 @@
           <td class="truncate-cell" style="font-weight: 700;" title="${s.title.replace(/"/g, '&quot;')}">
             ${s.isSubagent ? '↳ ' : ''}${s.title}
           </td>
-          <td class="truncate-cell session-project-cell" style="color: var(--text-secondary);" title="${s.projectPath}">${s.projectLabel}</td>
+          <td class="truncate-cell session-project-cell" style="color: var(--text-secondary);" title="${s.projectPath || displayWorkspace(s)}">${displayWorkspace(s)}</td>
           <td class="num">${s.turnsCount}</td>
           <td class="num">${fmtTokens(s.totalTokens)}</td>
           <td class="num" title="${sTpsTitle}">${sTpsText}</td>
@@ -4896,7 +4982,7 @@
 
       if (poolKey === 'claude') {
         const cq = quotaStatus.claude;
-        poolName = '🟧 Claude 7天周额度';
+        poolName = dashboardLanguage === 'ja' ? '🟧 Claude' : '🟧 Claude 7天周额度';
         planTag = cq.planName;
         monthlyPriceUsd = cq.monthlyPriceUsd || 0;
         colorVar = 'var(--claude-color)';
@@ -4906,7 +4992,7 @@
         sourceNote = cq.quotaSourceLabel || 'Claude 官方周周期对齐';
       } else if (poolKey === 'gpt') {
         const gq = quotaStatus.gpt;
-        poolName = '🟩 OpenAI / GPT 7天周额度';
+        poolName = dashboardLanguage === 'ja' ? '🟩 GPT' : '🟩 OpenAI / GPT 7天周额度';
         planTag = gq?.planName || 'ChatGPT Plus';
         monthlyPriceUsd = gq?.monthlyPriceUsd || 0;
         colorVar = 'var(--gpt-color)';
@@ -4916,7 +5002,7 @@
         sourceNote = gq?.quotaSourceLabel || 'OpenAI Codex 周周期对齐';
       } else if (poolKey === 'agy-gemini') {
         const aq = quotaStatus.antigravity;
-        poolName = '🟦 Antigravity Gemini 原生池';
+        poolName = dashboardLanguage === 'ja' ? '🟦 Antigravity Gemini' : '🟦 Antigravity Gemini 原生池';
         planTag = aq.planName;
         monthlyPriceUsd = aq.monthlyPriceUsd || 0;
         colorVar = 'var(--agy-color)';
@@ -4927,7 +5013,7 @@
       } else if (poolKey === 'agy-tp') {
         const aq = quotaStatus.antigravity;
         const tp = aq.thirdParty;
-        poolName = '🟪 Antigravity 第三方池 (Claude/GPT)';
+        poolName = dashboardLanguage === 'ja' ? '🟪 Antigravity サードパーティ枠' : '🟪 Antigravity 第三方池 (Claude/GPT)';
         planTag = tp?.groupName || 'Claude & GPT';
         monthlyPriceUsd = aq.monthlyPriceUsd || 0;
         colorVar = 'var(--tp-color)';
@@ -4939,6 +5025,8 @@
 
       const bd = sevenDayObj?.dailyBreakdown;
       const wh = sevenDayObj?.weeklyHistory;
+      const isJapanese = dashboardLanguage === 'ja';
+      const historyCount = wh?.cyclesCount || 0;
 
       const planTagEl = document.getElementById('wb-plan-tag');
       const shortPlanTag = String(planTag || '')
@@ -4970,8 +5058,8 @@
 
       const histTabBtn = document.getElementById('btn-weekly-history-tab');
       if (histTabBtn) {
-        const cnt = wh?.cyclesCount || 0;
-        histTabBtn.textContent = cnt > 0 ? `📚 以往周期统计 (${cnt}期)` : '📚 以往周期统计';
+        const countSuffix = historyCount > 0 ? ` (${historyCount}${isJapanese ? '件' : '期'})` : '';
+        histTabBtn.textContent = `📚 以往周期统计${countSuffix}`;
       }
 
       document.querySelectorAll('#weekly-view-switcher button').forEach(btn => {
@@ -4999,7 +5087,7 @@
         dailyTable.hidden = true;
         historyTable.hidden = false;
         document.getElementById('wb-table-caption').textContent =
-          `${poolName} · 以往周期周额度与等额 API 价格统计`;
+          dashboardLanguage === 'ja' ? `${poolName}の利用履歴` : `${poolName} · 以往周期周额度与等额 API 价格统计`;
 
         if (quickPill) {
           quickPill.textContent = `📅 返回本周每日 (${sevenDayObj?.usedPercentage ?? 0}% · ${fmtUsd(sevenDayObj?.costUsd ?? 0)}) →`;
@@ -5008,14 +5096,17 @@
 
         const cycles = wh?.cycles || [];
         document.getElementById('wb-kpi1-label').textContent = '统计以往周期';
-        document.getElementById('wb-used-pct').textContent = `${wh?.cyclesCount || 0} 个周期`;
+        document.getElementById('wb-used-pct').textContent = isJapanese ? `${historyCount}件` : `${historyCount} 个周期`;
         document.getElementById('wb-used-pct').style.color = 'var(--text-primary)';
-        document.getElementById('wb-rem-pct').textContent =
-          cycles.length > 0
-            ? `官方记录 ${wh.officialCyclesCount} 期 · 估算 ${wh.estimatedCyclesCount} 期`
-            : '暂无已完成的历史周期';
+        let historySources = '暂无已完成的历史周期';
+        if (cycles.length > 0) {
+          historySources = isJapanese
+            ? `公式記録 ${wh.officialCyclesCount}件 · 推計 ${wh.estimatedCyclesCount}件`
+            : `官方记录 ${wh.officialCyclesCount} 期 · 估算 ${wh.estimatedCyclesCount} 期`;
+        }
+        document.getElementById('wb-rem-pct').textContent = historySources;
 
-        document.getElementById('wb-kpi2-label').textContent = '往期累计等额 API';
+        document.getElementById('wb-kpi2-label').textContent = dashboardLanguage === 'ja' ? '累計API換算額' : '往期累计等额 API';
         document.getElementById('wb-kpi2-tag').textContent = 'USD';
         document.getElementById('wb-5h-count').textContent = fmtUsd(wh?.totalCostUsd || 0);
         const allWithCurCost = (wh?.totalCostUsd || 0) + (sevenDayObj?.costUsd || 0);
@@ -5023,19 +5114,22 @@
           `含本周累计 ${fmtUsd(allWithCurCost)}`;
 
         document.getElementById('wb-kpi3-label').textContent = '周期平均周额度';
-        document.getElementById('wb-active-days').textContent = `AVG`;
+        document.getElementById('wb-active-days').textContent = dashboardLanguage === 'ja' ? '平均' : 'AVG';
         document.getElementById('wb-avg-daily-pct').textContent = `${wh?.avgUsedPct ?? 0}%`;
-        document.getElementById('wb-peak-day').textContent =
-          `平均每周期 ${wh?.avgFiveHourWindows ?? 0} 个 5h 窗口`;
+        document.getElementById('wb-peak-day').textContent = isJapanese
+          ? `5時間枠 平均${wh?.avgFiveHourWindows ?? 0}回`
+          : `平均每周期 ${wh?.avgFiveHourWindows ?? 0} 个 5h 窗口`;
 
-        document.getElementById('wb-kpi4-label').textContent = '周期平均等额 API';
-        document.getElementById('wb-kpi4-tag').textContent = '$/周';
+        document.getElementById('wb-kpi4-label').textContent = dashboardLanguage === 'ja' ? '平均API換算額' : '周期平均等额 API';
+        document.getElementById('wb-kpi4-tag').textContent = isJapanese ? 'USD' : '$/周';
         document.getElementById('wb-total-cost').textContent = fmtUsd(wh?.avgCostUsd || 0);
         document.getElementById('wb-budget-info').textContent =
           `单期最高 ${fmtUsd(wh?.maxCostUsd || 0)} · 参考周预算 ~$${sevenDayBudget}`;
 
         document.getElementById('wb-kpi5-label').textContent = '往期时间跨度';
-        document.getElementById('wb-reset-countdown').textContent = `${wh?.totalFiveHourWindows || 0} 个5h`;
+        document.getElementById('wb-reset-countdown').textContent = dashboardLanguage === 'ja'
+          ? `5時間枠 ${wh?.totalFiveHourWindows || 0}回`
+          : `${wh?.totalFiveHourWindows || 0} 个5h`;
         document.getElementById('wb-cycle-range').textContent =
           wh?.earliestCycleStartAt && wh?.latestCycleEndAt
             ? `${fmtShortDate(wh.earliestCycleStartAt)} → ${fmtShortDate(wh.latestCycleEndAt)}`
@@ -5047,8 +5141,10 @@
         const tfoot = document.getElementById('wb-history-tfoot');
 
         if (cycles.length === 0) {
-          tbody.innerHTML =
-            `<tr><td colspan="8" style="text-align:center;color:var(--text-secondary);padding:1.6rem;">暂无已完成的历史周期记录，当前周期结束后将自动归档统计</td></tr>`;
+          const emptyHistory = isJapanese
+            ? '現在の集計期間が終わると、履歴に自動で追加されます'
+            : '暂无已完成的历史周期记录，当前周期结束后将自动归档统计';
+          tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--text-secondary);padding:1.6rem;">${emptyHistory}</td></tr>`;
           tfoot.innerHTML = '';
           return;
         }
@@ -5087,7 +5183,7 @@
               <tr>
                 <td style="font-weight:700;">
                   <div>
-                    <span>上 ${c.index} 周期</span>
+                    <span>${isJapanese ? `直近から${c.index}件目` : `上 ${c.index} 周期`}</span>
                     ${srcBadge}${resetModeBadge}
                     <span style="font-size:0.63rem;color:var(--text-dim);font-weight:600;margin-inline-start:0.25rem;">(${c.durationDays}天)</span>
                   </div>
@@ -5108,15 +5204,15 @@
                 <td class="num">
                   <div class="wb-cost-bar-wrap">
                     <span style="font-family:var(--font-mono);font-weight:800;font-size:0.86rem;color:var(--text-primary);">${fmtUsd(c.costUsd)}</span>
-                    <div class="wb-cost-track" title="本周期等额 API 价格占历史峰值周期的比例">
+                    <div class="wb-cost-track" title="${isJapanese ? '過去最高のAPI換算額に対する割合' : '本周期等额 API 价格占历史峰值周期的比例'}">
                       <div class="wb-cost-fill" style="width:${costBarWidth}%;background-color:${colorVar};"></div>
                     </div>
                     <span style="font-size:0.6rem;color:var(--text-secondary);">${roiSub}</span>
                   </div>
                 </td>
                 <td>
-                  <span style="font-weight:700;">${c.fiveHourWindowsCount} 个 5h 窗口</span>
-                  <div style="font-size:0.62rem;color:var(--text-secondary);">折合 ${c.fiveHourEquivalents} 个满载 5h</div>
+                  <span style="font-weight:700;">${isJapanese ? `${c.fiveHourWindowsCount}回` : `${c.fiveHourWindowsCount} 个 5h 窗口`}</span>
+                  <div style="font-size:0.62rem;color:var(--text-secondary);">${isJapanese ? `約${c.fiveHourEquivalents}回分` : `折合 ${c.fiveHourEquivalents} 个满载 5h`}</div>
                 </td>
                 <td class="num" style="font-weight:700;">
                   ${c.activeDaysCount} 天
@@ -5138,13 +5234,13 @@
 
         tfoot.innerHTML = `
           <tr style="background-color:var(--bg-pod);font-weight:800;">
-            <td>合计 / 周期均值 (${wh.cyclesCount} 期)</td>
+            <td>${isJapanese ? `合計・平均 (${historyCount}件)` : `合计 / 周期均值 (${wh.cyclesCount} 期)`}</td>
             <td style="font-family:var(--font-mono);">均 ${wh.avgUsedPct}%</td>
             <td class="num" style="font-family:var(--font-mono);">
               总 ${fmtUsd(wh.totalCostUsd)}
-              <div style="font-size:0.62rem;color:var(--text-secondary);font-weight:600;">均 ${fmtUsd(wh.avgCostUsd)} / 周期</div>
+              <div style="font-size:0.62rem;color:var(--text-secondary);font-weight:600;">${isJapanese ? `期間平均 ${fmtUsd(wh.avgCostUsd)}` : `均 ${fmtUsd(wh.avgCostUsd)} / 周期`}</div>
             </td>
-            <td>共 ${wh.totalFiveHourWindows} 个 (均 ${wh.avgFiveHourWindows}/周)</td>
+            <td>${isJapanese ? `計${wh.totalFiveHourWindows}回（平均${wh.avgFiveHourWindows}回）` : `共 ${wh.totalFiveHourWindows} 个 (均 ${wh.avgFiveHourWindows}/周)`}</td>
             <td class="num">--</td>
             <td class="num">${wh.totalTurns.toLocaleString()} 轮<div style="font-size:0.62rem;color:var(--text-secondary);font-weight:600;">${fmtTokens(wh.totalTokens)}</div></td>
             <td class="num">--</td>
@@ -5158,23 +5254,24 @@
       dailyTable.hidden = false;
       historyTable.hidden = true;
       document.getElementById('wb-table-caption').textContent =
-        `${poolName} · 每日消耗与 5 小时窗口统计`;
+        dashboardLanguage === 'ja' ? `${poolName}の日別利用明細` : `${poolName} · 每日消耗与 5 小时窗口统计`;
 
       if (quickPill) {
+        const historyLabel = isJapanese ? `利用履歴 ${historyCount}件` : `往期 ${historyCount} 周期`;
         quickPill.textContent =
-          wh && wh.cyclesCount > 0
-            ? `📚 往期 ${wh.cyclesCount} 周期 · 累计 ${fmtUsd(wh.totalCostUsd)} (均 ${wh.avgUsedPct}%) →`
+          historyCount > 0
+            ? `📚 ${historyLabel} · 累计 ${fmtUsd(wh.totalCostUsd)} (均 ${wh.avgUsedPct}%) →`
             : '📚 查看以往周期统计 →';
-        quickPill.title = '点击查看以往周期周额度与等额 API 价格统计';
+        quickPill.title = isJapanese ? '利用履歴を表示' : '点击查看以往周期周额度与等额 API 价格统计';
       }
 
       document.getElementById('wb-kpi1-label').textContent = '本周已用周额度';
-      document.getElementById('wb-kpi2-label').textContent = '本周使用 5h 窗口';
+      document.getElementById('wb-kpi2-label').textContent = dashboardLanguage === 'ja' ? '5時間枠の利用回数' : '本周使用 5h 窗口';
       document.getElementById('wb-kpi2-tag').textContent = '⏱️ 5H';
       document.getElementById('wb-kpi3-label').textContent = '日均消耗周额度';
       document.getElementById('wb-kpi4-label').textContent = '本周累计等价价值';
       document.getElementById('wb-kpi4-tag').textContent = 'USD';
-      document.getElementById('wb-kpi5-label').textContent = '当前 7D 周期范围';
+      document.getElementById('wb-kpi5-label').textContent = dashboardLanguage === 'ja' ? '集計期間' : '当前 7D 周期范围';
 
       if (!bd) {
         document.getElementById('wb-days-tbody').innerHTML =
@@ -5186,20 +5283,24 @@
       document.getElementById('wb-used-pct').style.color = getBarColor(bd.totalWeeklyUsedPct, colorVar);
       document.getElementById('wb-rem-pct').textContent = `剩余 ${bd.remainingWeeklyPct}%`;
 
-      document.getElementById('wb-5h-count').textContent = `${bd.totalFiveHourWindowsCount} 个窗口`;
-      document.getElementById('wb-5h-equiv').textContent =
-        `累计折合 ${bd.totalFiveHourEquivalents} 个满载 5h`;
+      document.getElementById('wb-5h-count').textContent = dashboardLanguage === 'ja'
+        ? `${bd.totalFiveHourWindowsCount}回`
+        : `${bd.totalFiveHourWindowsCount} 个窗口`;
+      document.getElementById('wb-5h-equiv').textContent = isJapanese
+        ? `5時間枠 約${bd.totalFiveHourEquivalents}回分`
+        : `累计折合 ${bd.totalFiveHourEquivalents} 个满载 5h`;
 
       document.getElementById('wb-active-days').textContent =
         `${bd.activeDaysCount}/${bd.days.length} 天活跃`;
       document.getElementById('wb-avg-daily-pct').textContent = `${bd.avgDailyWeeklyPct}% / 日`;
       document.getElementById('wb-peak-day').textContent = bd.peakDay
-        ? `最高 ${bd.peakDay.shortDate}(${bd.peakDay.weekday}) ${bd.peakDay.weeklyQuotaPct}%`
+        ? `最高 ${bd.peakDay.shortDate}(${displayWeeklyWeekday(bd.peakDay)}) ${bd.peakDay.weeklyQuotaPct}%`
         : '本周暂无消耗';
 
       document.getElementById('wb-total-cost').textContent = fmtUsd(sevenDayObj.costUsd);
-      document.getElementById('wb-budget-info').textContent =
-        `周预算 ~$${sevenDayBudget} (≈${bd.fiveHourToWeeklyRatio}个 5h 满额)`;
+      document.getElementById('wb-budget-info').textContent = isJapanese
+        ? `週予算 約$${sevenDayBudget}（5時間枠 約${bd.fiveHourToWeeklyRatio}回分）`
+        : `周预算 ~$${sevenDayBudget} (≈${bd.fiveHourToWeeklyRatio}个 5h 满额)`;
 
       document.getElementById('wb-reset-countdown').textContent = fmtResetCountdown(bd.resetsAt);
       document.getElementById('wb-cycle-range').textContent =
@@ -5220,7 +5321,7 @@
             : 0;
           const barColor = getBarColor(d.weeklyQuotaPct * 2.2, colorVar);
 
-          let winHtml = `<span style="color:var(--text-dim);">0 个窗口</span>`;
+          let winHtml = `<span style="color:var(--text-dim);">${isJapanese ? '0回' : '0 个窗口'}</span>`;
           if (d.fiveHourWindowsCount > 0) {
             const pills = d.fiveHourWindows
               .map(
@@ -5228,11 +5329,15 @@
                   `<span class="wb-win-pill" title="5小时窗口 #${w.windowIndex} (${w.rangeLabel})：当日在此窗口内交互 ${w.turns} 轮，等价 ${fmtUsd(w.costUsd)}，约消耗该 5h 窗口 ${w.fiveHourUsedPct}%">⏱️ ${w.startLabel} (${w.fiveHourUsedPct}%)</span>`
               )
               .join('');
+            const winCount = dashboardLanguage === 'ja' ? `${d.fiveHourWindowsCount}回` : `${d.fiveHourWindowsCount} 个 5h 窗口`;
+            const winEquivalent = isJapanese
+              ? `（約<strong>${d.fiveHourEquivalent}</strong>回分）`
+              : `(折合 <strong>${d.fiveHourEquivalent}</strong> 个满载 5h)`;
             winHtml = `
               <div style="display:flex;align-items:center;justify-content:space-between;gap:0.4rem;flex-wrap:wrap;">
                 <div>
-                  <span style="font-weight:800;color:var(--text-primary);">${d.fiveHourWindowsCount} 个 5h 窗口</span>
-                  <span style="font-size:0.65rem;color:var(--text-secondary);margin-inline-start:0.25rem;">(折合 <strong>${d.fiveHourEquivalent}</strong> 个满载 5h)</span>
+                  <span style="font-weight:800;color:var(--text-primary);">${winCount}</span>
+                  <span style="font-size:0.65rem;color:var(--text-secondary);margin-inline-start:0.25rem;">${winEquivalent}</span>
                 </div>
                 <div style="display:flex;flex-wrap:wrap;">${pills}</div>
               </div>
@@ -5245,14 +5350,15 @@
             : d.isFuture
             ? `<span class="badge" style="margin-inline-start:0.3rem;opacity:0.6;">待到来</span>`
             : '';
-          const sliceBadge = d.cycleSliceNote
-            ? `<div style="font-size:0.6rem;color:var(--text-dim);font-weight:normal;">${d.cycleSliceNote}</div>`
+          const sliceNote = displayCycleSliceNote(d.cycleSliceNote, bd.resetMode);
+          const sliceBadge = sliceNote
+            ? `<div style="font-size:0.6rem;color:var(--text-dim);font-weight:normal;">${sliceNote}</div>`
             : '';
 
           return `
             <tr style="${rowOpacity}">
               <td style="font-weight:700;">
-                <div>${d.date} <span style="color:var(--text-secondary);font-weight:600;">(${d.weekday})</span>${todayBadge}</div>
+                <div>${d.date} <span style="color:var(--text-secondary);font-weight:600;">(${displayWeeklyWeekday(d)})</span>${todayBadge}</div>
                 ${sliceBadge}
               </td>
               <td>
@@ -5288,6 +5394,23 @@
         .join('');
     }
 
+    const weeklyWeekdayFormatter = new Intl.DateTimeFormat('ja-JP', { weekday: 'short', timeZone: 'UTC' });
+
+    function displayWeeklyWeekday(day) {
+      return dashboardLanguage === 'ja'
+        ? weeklyWeekdayFormatter.format(new Date(`${day.date}T00:00:00Z`))
+        : day.weekday;
+    }
+
+    function displayCycleSliceNote(note, mode) {
+      if (dashboardLanguage !== 'ja' || !note) return note;
+      const time = note.match(/\d{2}:\d{2}/)?.[0];
+      if (!time) return note;
+      if (note.startsWith('至 ')) return `${time} リセット`;
+      const prefix = mode === 'in_cycle' ? '週内リセット後、' : mode === 'recalculate' ? '再計算後、' : '';
+      return `${prefix}${time}から集計`;
+    }
+
     function renderAll() {
       if (!currentSnapshot) return;
       renderKpisAndToday();
@@ -5301,16 +5424,18 @@
       renderTierCostPage();
     }
 
-    // Auto-ResizeObserver for SVG charts & Heatmap
+    // Redrawing changes chart headers as well as SVGs. Keep those DOM writes out of observer delivery.
+    let chartResizeFrame;
     const chartResizeObserver = new ResizeObserver(() => {
-      if (currentSnapshot) {
+      if (!currentSnapshot || chartResizeFrame !== undefined) return;
+      chartResizeFrame = requestAnimationFrame(() => {
+        chartResizeFrame = undefined;
         renderDailyChart();
         renderHourlyChart();
-        renderDailyHeatmap();
         if (detailsDialog?.open && detailsGrid?.dataset.activeTab === 'tier-cost') {
           renderTierCostChart();
         }
-      }
+      });
     });
     chartResizeObserver.observe(document.getElementById('daily-chart-container'));
     chartResizeObserver.observe(document.getElementById('hourly-chart-container'));
@@ -5651,26 +5776,28 @@
     const detailsResizeObserver = new ResizeObserver(entries => {
       for (const entry of entries) {
         if (!detailsDialog.classList.contains('is-maximized') && detailsDialog.open) {
-          const w = Math.round(entry.contentRect.width);
-          const h = Math.round(entry.contentRect.height);
+          const { inlineSize, blockSize } = entry.borderBoxSize[0];
+          const w = Math.round(inlineSize);
+          const h = Math.round(blockSize);
           if (w > 200 && h > 150) {
             localStorage.setItem('voxel-details-dialog-size', `${w}:${h}`);
           }
         }
       }
     });
-    detailsResizeObserver.observe(detailsDialog);
+    detailsResizeObserver.observe(detailsDialog, { box: 'border-box' });
 
     const settingsDialog = document.getElementById('settings-dialog');
     const settingsHeader = document.getElementById('settings-dialog-header');
     makeDialogDraggable(settingsDialog, settingsHeader, 'voxel-settings-dialog');
 
-    // Maximize/Restore Details Dialog
-    const btnMaxDetails = document.getElementById('btn-maximize-details');
-    btnMaxDetails.addEventListener('click', () => {
-      detailsDialog.classList.toggle('is-maximized');
-      btnMaxDetails.textContent = detailsDialog.classList.contains('is-maximized') ? '🗗' : '🗖';
-    });
+    function setupDialogMaximize(dialog, buttonId) {
+      const button = document.getElementById(buttonId);
+      button.addEventListener('click', () => {
+        button.setAttribute('aria-pressed', String(dialog.classList.toggle('is-maximized')));
+      });
+    }
+    setupDialogMaximize(detailsDialog, 'btn-maximize-details');
 
     // Modern Web Guidance: Top-Layer Exit Fallback for Discrete Display Transitions
     let supportsDisplayTransition;
@@ -5827,13 +5954,7 @@
       });
     }
 
-    const btnMaxWeekly = document.getElementById('btn-maximize-weekly');
-    if (btnMaxWeekly) {
-      btnMaxWeekly.addEventListener('click', () => {
-        weeklyDialog.classList.toggle('is-maximized');
-        btnMaxWeekly.textContent = weeklyDialog.classList.contains('is-maximized') ? '🗗' : '🗖';
-      });
-    }
+    setupDialogMaximize(weeklyDialog, 'btn-maximize-weekly');
 
     const btnCloseWeekly = document.getElementById('btn-close-weekly');
     if (btnCloseWeekly) {
@@ -6161,7 +6282,7 @@
 
     document.getElementById('btn-theme-toggle').addEventListener('click', () => {
       const root = document.documentElement;
-      const curr = root.dataset.theme;
+      const curr = root.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
       const next = curr === 'dark' ? 'light' : 'dark';
       root.dataset.theme = next;
       localStorage.setItem('ai-usage-theme', next);
@@ -6219,10 +6340,15 @@
     function fmtCostSmart(v) {
       const val = Number(v || 0);
       if (val <= 0) return '$0.00';
-      if (val < 0.01) return '$' + val.toFixed(4);
-      if (val < 0.1) return '$' + val.toFixed(3);
-      if (val < 100) return '$' + val.toFixed(2);
-      return '$' + val.toFixed(1);
+      if (val < 0.01) return fmtUsd(val, 4);
+      if (val < 0.1) return fmtUsd(val, 3);
+      if (val < 100) return fmtUsd(val);
+      return fmtUsd(val, 1);
+    }
+
+    function displayTierLabel(tier) {
+      if (dashboardLanguage === 'ja' && (tier.tierKey ?? tier.key) === 'default') return 'デフォルト';
+      return tier.tierLabel ?? tier.label;
     }
 
     function getMetricValue(bucket) {
@@ -6385,8 +6511,13 @@
         tcUnit === 'turn' ? '全局单轮成本' : tcUnit === 'prompt' ? '全局每次提问成本' : '全局每会话成本';
       document.getElementById('tc-kpi-top-label').textContent =
         tcUnit === 'turn' ? '单轮成本最高模型' : tcUnit === 'prompt' ? '单次提问最高模型' : '单会话成本最高模型';
-      document.getElementById('tc-chart-title').textContent = `📈 各模型不同等级${getMetricLabel()}变化曲线`;
-      document.getElementById('tc-table-title').textContent = `📊 每个模型各档位${getMetricLabel()}明细表`;
+      const metricLabel = getMetricLabel();
+      document.getElementById('tc-chart-title').textContent = dashboardLanguage === 'ja'
+        ? `📈 ティア別コストの比較（${metricLabel}）`
+        : `📈 各模型不同等级${metricLabel}变化曲线`;
+      document.getElementById('tc-table-title').textContent = dashboardLanguage === 'ja'
+        ? `📊 ティア別コスト明細（${metricLabel}）`
+        : `📊 每个模型各档位${metricLabel}明细表`;
 
       let totalTasks = 0;
       let totalTurns = 0;
@@ -6464,7 +6595,7 @@
         document.getElementById('tc-kpi-spread-val').textContent = `${sp.ratio}x`;
         document.getElementById('tc-kpi-spread-model').textContent = sm.baseModel;
         document.getElementById('tc-kpi-spread-sub').textContent =
-          `${sp.lowTier.tierLabel} ${fmtCostSmart(sp.lowVal)} → ${sp.highTier.tierLabel} ${fmtCostSmart(sp.highVal)}${sp.lowSample ? ' (含小样本)' : ''}`;
+          `${displayTierLabel(sp.lowTier)} ${fmtCostSmart(sp.lowVal)} → ${displayTierLabel(sp.highTier)} ${fmtCostSmart(sp.highVal)}${sp.lowSample ? ' (含小样本)' : ''}`;
       } else {
         document.getElementById('tc-kpi-spread-badge').textContent = '--';
         document.getElementById('tc-kpi-spread-val').textContent = '--';
@@ -6650,7 +6781,7 @@
         const rectW = Math.max(16, colRight - colLeft);
 
         gridSvg += `<line x1="${cx.toFixed(1)}" y1="${padT}" x2="${cx.toFixed(1)}" y2="${padT + plotH}" stroke="var(--voxel-border)" stroke-opacity="0.45" />`;
-        xAxisSvg += `<text x="${cx.toFixed(1)}" y="${h - 7}" text-anchor="middle" fill="var(--text-primary)" font-family="var(--font-mono)" font-weight="700" font-size="11">${tier.label}</text>`;
+        xAxisSvg += `<text x="${cx.toFixed(1)}" y="${h - 7}" text-anchor="middle" fill="var(--text-primary)" font-family="var(--font-mono)" font-weight="700" font-size="11">${displayTierLabel(tier)}</text>`;
         hoverGuidesSvg += `<line id="tc-guide-${idx}" x1="${cx.toFixed(1)}" y1="${padT}" x2="${cx.toFixed(1)}" y2="${padT + plotH}" stroke="var(--text-primary)" stroke-width="1.2" stroke-dasharray="3 3" opacity="0" pointer-events="none" />`;
         hitColumnsSvg += `<rect class="chart-hit-column" data-tc-col-idx="${idx}" x="${colLeft.toFixed(1)}" y="${padT}" width="${rectW.toFixed(1)}" height="${plotH}" fill="transparent" />`;
       });
@@ -6754,7 +6885,7 @@
           showTooltip(
             `
             <div class="tip-header">
-              <span>📊 ${tier.label} 档位对比</span>
+              <span>📊 ${displayTierLabel(tier)} 档位对比</span>
               <span class="tip-badge">${getMetricLabel()}</span>
             </div>
             ${rowsHtml}
@@ -6781,7 +6912,7 @@
         ptEl.addEventListener('pointerenter', e => {
           tcHoverModel = mk;
           applyCurveHighlightState();
-          showTooltip(buildTierCellTooltipHtml(mObj, bucket, bucket.tierLabel), e);
+          showTooltip(buildTierCellTooltipHtml(mObj, bucket, displayTierLabel(bucket)), e);
         });
         ptEl.addEventListener('pointermove', e => updateTooltipPos(e));
         ptEl.addEventListener('pointerleave', () => {
@@ -6832,7 +6963,7 @@
           <th>模型名称</th>
           <th>平台</th>
           <th class="num" title="跨所有档位的综合单价">综合${tcUnit === 'turn' ? '每轮' : tcUnit === 'prompt' ? '每次提问' : '每会话'}</th>
-          ${tiers.map(t => `<th class="num">${t.label}</th>`).join('')}
+          ${tiers.map(t => `<th class="num">${displayTierLabel(t)}</th>`).join('')}
           <th class="num" title="当前口径下最高档位与最低档位成本倍率">档位跨度</th>
         </tr>
       `;
@@ -6896,7 +7027,7 @@
               </td>
               ${tierCellsHtml}
               <td class="num">
-                ${sp ? `<span class="tier-spread-pill" title="${sp.lowTier.tierLabel} ${fmtCostSmart(sp.lowVal)} → ${sp.highTier.tierLabel} ${fmtCostSmart(sp.highVal)}${sp.lowSample ? ' (含小于5轮的小样本)' : ''}">${sp.ratio}x${sp.lowSample ? '*' : ''}</span>` : `<span class="tier-empty-cell">--</span>`}
+                ${sp ? `<span class="tier-spread-pill" title="${displayTierLabel(sp.lowTier)} ${fmtCostSmart(sp.lowVal)} → ${displayTierLabel(sp.highTier)} ${fmtCostSmart(sp.highVal)}${sp.lowSample ? ' (含小于5轮的小样本)' : ''}">${sp.ratio}x${sp.lowSample ? '*' : ''}</span>` : `<span class="tier-empty-cell">--</span>`}
               </td>
             </tr>
           `;
@@ -6927,8 +7058,8 @@
         const mObj = modelByKey.get(mk);
         if (!mObj) return;
         const bucket = tk === '__overall__' ? mObj.overall : mObj.tiers?.[tk];
-        const tierLabel = tk === '__overall__' ? '全档位综合' : bucket?.tierLabel || tk;
         if (!bucket) return;
+        const tierLabel = tk === '__overall__' ? '全档位综合' : displayTierLabel(bucket) || tk;
 
         td.addEventListener('pointerenter', e => {
           showTooltip(buildTierCellTooltipHtml(mObj, bucket, tierLabel), e);

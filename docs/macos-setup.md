@@ -11,7 +11,7 @@ cd "$HOME/tools/ai-usage-dashboard"
 ./scripts/macos-ctl.sh open
 ```
 
-`install` と `start` は、ユーザーの `~/Library/LaunchAgents/local.ai-usage-dashboard.plist` を生成して登録します。起動時に Node.js の絶対パスを使い、待受は `127.0.0.1:4321` に固定します。登録後はログイン時に自動起動します。ブラウザでは上流の中国語 UI が開きます。
+`install` と `start` は、ユーザーの `~/Library/LaunchAgents/local.ai-usage-dashboard.plist` を生成して登録します。起動時に Node.js の絶対パスを使い、待受は `127.0.0.1:4321` に固定します。登録後はログイン時に自動起動します。ブラウザの言語設定に応じて表示し、画面右上の言語メニューで日本語と中国語を切り替えられます。
 
 | 操作 | コマンド |
 | --- | --- |
