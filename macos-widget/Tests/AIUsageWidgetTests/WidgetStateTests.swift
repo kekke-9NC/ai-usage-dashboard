@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import XCTest
 @testable import AIUsageWidget
@@ -13,7 +14,8 @@ final class WidgetStateTests: XCTestCase {
         XCTAssertEqual(preferences.appearance, .system)
         XCTAssertEqual(preferences.language, .ja)
         XCTAssertEqual(preferences.opacity, 0.9)
-        XCTAssertFalse(preferences.allSpaces)
+        XCTAssertTrue(preferences.allSpaces)
+        XCTAssertNil(fixture.defaults.object(forKey: "widget.allSpaces"))
         XCTAssertNil(preferences.position)
 
         preferences.layer = .floating
@@ -31,7 +33,64 @@ final class WidgetStateTests: XCTestCase {
         XCTAssertEqual(restored.language, .zh)
         XCTAssertEqual(restored.opacity, 0.7)
         XCTAssertTrue(restored.allSpaces)
+        XCTAssertEqual(fixture.defaults.object(forKey: "widget.allSpaces") as? Bool, true)
         XCTAssertEqual(restored.position, CGPoint(x: -24, y: 680))
+    }
+
+    func testExplicitSingleSpacePreferenceSurvivesReload() throws {
+        let fixture = try DefaultsFixture()
+        defer { fixture.clear() }
+
+        var preferences = WidgetPreferences(defaults: fixture.defaults)
+        preferences.allSpaces = false
+
+        XCTAssertFalse(WidgetPreferences(defaults: fixture.defaults).allSpaces)
+    }
+
+    @MainActor
+    func testPanelPlacementAppliesLayerAndSpacesToNativePanel() {
+        _ = NSApplication.shared
+        let panel = PlacementTestPanel(
+            contentRect: CGRect(x: 20, y: 40, width: 304, height: 240),
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: true
+        )
+        let frame = panel.frame
+        let desktopLevel = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
+        let singleSpace: NSWindow.CollectionBehavior = [.stationary, .ignoresCycle]
+        let allDesktops: NSWindow.CollectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
+        let allSpacesIncludingFullScreen: NSWindow.CollectionBehavior = [
+            .canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary
+        ]
+        let cases: [(layer: WidgetLayer, allSpaces: Bool, level: NSWindow.Level,
+                     behavior: NSWindow.CollectionBehavior)] = [
+            (.desktop, true, desktopLevel, allDesktops),
+            (.desktop, false, desktopLevel, singleSpace),
+            (.desktop, true, desktopLevel, allDesktops),
+            (.floating, true, .floating, allSpacesIncludingFullScreen),
+            (.floating, false, .floating, singleSpace),
+            (.floating, true, .floating, allSpacesIncludingFullScreen)
+        ]
+
+        for placement in cases {
+            panel.canHide = true
+            WidgetPanelController.applyPlacement(to: panel, layer: placement.layer, allSpaces: placement.allSpaces)
+
+            let context = "\(placement.layer), allSpaces: \(placement.allSpaces)"
+            XCTAssertEqual(panel.level, placement.level, context)
+            XCTAssertEqual(panel.collectionBehavior, placement.behavior, context)
+            XCTAssertFalse(panel.canHide, context)
+            XCTAssertFalse(panel.isVisible, context)
+            XCTAssertEqual(panel.frame, frame, context)
+        }
+
+        let levelAssignments = panel.levelAssignments
+        let collectionBehaviorAssignments = panel.collectionBehaviorAssignments
+        WidgetPanelController.applyPlacement(to: panel, layer: .floating, allSpaces: true)
+        XCTAssertEqual(panel.levelAssignments, levelAssignments)
+        XCTAssertEqual(panel.collectionBehaviorAssignments, collectionBehaviorAssignments)
+        XCTAssertEqual(panel.frame, frame)
     }
 
     func testPanelFitsChangedDisplayAndKeepsTopWhenResizing() {
@@ -171,6 +230,19 @@ final class WidgetStateTests: XCTestCase {
     }
 
     private enum TestWaitError: Error { case timedOut }
+}
+
+private final class PlacementTestPanel: NSPanel {
+    private(set) var levelAssignments = 0
+    private(set) var collectionBehaviorAssignments = 0
+
+    override var level: NSWindow.Level {
+        didSet { levelAssignments += 1 }
+    }
+
+    override var collectionBehavior: NSWindow.CollectionBehavior {
+        didSet { collectionBehaviorAssignments += 1 }
+    }
 }
 
 private struct DefaultsFixture {

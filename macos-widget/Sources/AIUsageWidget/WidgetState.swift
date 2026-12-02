@@ -55,7 +55,7 @@ struct WidgetPreferences {
         opacity = savedOpacity.isFinite ? min(1, max(0.5, savedOpacity)) : 0.9
         appearance = defaults.string(forKey: "widget.appearance").flatMap(WidgetAppearance.init(rawValue:)) ?? .system
         language = defaults.string(forKey: "widget.language").flatMap(WidgetLanguage.init(rawValue:)) ?? .ja
-        allSpaces = defaults.bool(forKey: "widget.allSpaces")
+        allSpaces = defaults.object(forKey: "widget.allSpaces") as? Bool ?? true
     }
 }
 
