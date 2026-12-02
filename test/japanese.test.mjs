@@ -58,6 +58,9 @@ test('Japanese dashboard translates mixed-language captions and input labels', (
   assert.match(japanese, /id="tc-model-search"[^>]+placeholder="モデル名で絞り込み"/);
   assert.match(japanese, />利用カレンダー</);
   assert.match(japanese, />最多月</);
+  assert.equal([...japanese.matchAll(/<option value="auto">自動検出<\/option>/g)].length, 3);
+  assert.match(japanese, /id="gpt-plan-badge">—</);
+  assert.match(japanese, /const noOfficialQuota = '公式枠なし'/);
   assert.match(japanese, /data-detail-tab="tier-cost"/);
   assert.doesNotMatch(japanese, /3つの表|>Most active month<|>Activity Calendar</);
   assert.equal(localizeDashboardHtml(html, 'zh'), html);
@@ -70,7 +73,11 @@ test('Japanese dashboard translates mixed-language captions and input labels', (
 test('Japanese translation preserves machine and user data while localizing presentation strings', () => {
   const payload = {
     ok: true,
-    quotaStatus: { claude: { planName: 'Pro', quotaSourceLabel: '自动读取来源', status: 'official_live', used: 12.5, id: 'claude-5h' } },
+    quotaStatus: {
+      claude: { planName: 'Pro', quotaSourceLabel: '自动读取来源', status: 'official_live', used: 12.5, id: 'claude-5h' },
+      gpt: { planId: 'unknown', planName: 'Unknown plan', planSource: 'auto', detectedPlanName: null, monthlyPriceUsd: null },
+      antigravity: { planId: 'pro', planName: 'Google AI Pro', planSource: 'manual', detectedPlanName: 'Google AI Ultra' }
+    },
     quotaResets: [{ resetSourceLabel: '自动读取来源', mode: 'in_cycle', resetAt: '2030-01-01T00:00:00Z', note: '用户输入的原文', title: 'Custom account' }],
     settings: { theme: 'voxel', preferredLanguage: 'ja', note: 'keep me' },
     accountName: '原样のアカウント'
@@ -79,6 +86,8 @@ test('Japanese translation preserves machine and user data while localizing pres
   assert.notEqual(localized, payload);
   assert.notEqual(localized.quotaStatus.claude.quotaSourceLabel, payload.quotaStatus.claude.quotaSourceLabel);
   assert.deepEqual({ ...localized.quotaStatus.claude, quotaSourceLabel: payload.quotaStatus.claude.quotaSourceLabel }, payload.quotaStatus.claude);
+  assert.deepEqual(localized.quotaStatus.gpt, { ...payload.quotaStatus.gpt, planName: 'プラン未検出' });
+  assert.deepEqual(localized.quotaStatus.antigravity, payload.quotaStatus.antigravity);
   assert.equal(localized.quotaResets[0].resetSourceLabel, translateJapaneseStatus('自动读取来源'));
   assert.equal(localized.quotaResets[0].note, payload.quotaResets[0].note);
   assert.equal(localized.quotaResets[0].title, payload.quotaResets[0].title);

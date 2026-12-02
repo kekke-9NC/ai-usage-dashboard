@@ -870,6 +870,12 @@
     .badge-today { background-color: var(--bg-pod); color: var(--text-secondary); }
     .badge-api { background-color: var(--bg-pod); color: var(--warn-color); border: 1px solid color-mix(in srgb, var(--warn-color) 40%, transparent); }
 
+    .quota-card .platform-title .badge, #wb-plan-tag, #qr-plan-tag {
+      min-inline-size: 0;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
     .roi-pill {
       font-family: var(--font-mono);
       font-size: 0.63rem;
@@ -1359,6 +1365,11 @@
       color: var(--text-primary);
     }
 
+    .voxel-tooltip .quota-tip-header {
+      flex-wrap: wrap;
+      gap: 0.25rem;
+    }
+
     .voxel-tooltip .tip-badge {
       font-family: var(--font-mono);
       font-size: 0.68rem;
@@ -1366,6 +1377,7 @@
       padding: 0.06rem 0.38rem;
       border-radius: 3px;
       border: 1px solid currentColor;
+      overflow-wrap: anywhere;
     }
 
     .voxel-tooltip .tip-ratio-bar {
@@ -2114,11 +2126,16 @@
 
     .form-row {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 0.6rem;
       align-items: center;
       font-size: 0.82rem;
       font-weight: 600;
+    }
+
+    #settings-form .select-input {
+      inline-size: 100%;
+      text-overflow: ellipsis;
     }
 
     pre.code-box {
@@ -2486,12 +2503,12 @@
               <span class="panel-drag-handle">⠿</span>
               <span class="dot dot-claude"></span>
               <span>Claude Code</span>
-              <span class="badge badge-claude" id="claude-plan-badge">Pro $20</span>
+              <span class="badge badge-claude" id="claude-plan-badge">—</span>
               <span class="pixel-tag live-tag">LIVE</span>
             </div>
             <div class="quota-header-right">
               <span class="roi-pill" id="claude-30d-inline">30d: $0.00 (0轮)</span>
-              <span class="roi-pill" id="claude-roi-badge" style="color: var(--ok-color);">ROI --%</span>
+              <span class="roi-pill" id="claude-roi-badge">ROI —</span>
             </div>
           </div>
 
@@ -2504,12 +2521,12 @@
               <div class="meter-box" id="box-claude-5h" data-quota-pool="claude-5h">
                 <div class="meter-top">
                   <span class="meter-title">5H 窗口</span>
-                  <span class="meter-pct" id="claude-5h-pct">已用 0% · 剩 100%</span>
+                  <span class="meter-pct" id="claude-5h-pct">—</span>
                 </div>
                 <div class="voxel-bar-track" id="claude-5h-bar"></div>
                 <div class="meter-meta">
-                  <span id="claude-5h-detail">0轮 · 0 Tok · $0/$0</span>
-                  <span class="meter-reset-tag" id="claude-5h-reset">无消耗</span>
+                  <span id="claude-5h-detail">—</span>
+                  <span class="meter-reset-tag" id="claude-5h-reset">—</span>
                 </div>
               </div>
 
@@ -2521,12 +2538,12 @@
                     <button type="button" class="btn-weekly-breakdown btn-quota-reset" data-open-reset="claude" title="查看 Claude 5H & 7D 官方自动读取重置时间并立即同步">⏱ 自动同步</button>
                     <span class="reset-mode-badge" id="claude-7d-reset-badge" hidden></span>
                   </span>
-                  <span class="meter-pct" id="claude-7d-pct">已用 0% · 剩 100%</span>
+                  <span class="meter-pct" id="claude-7d-pct">—</span>
                 </div>
                 <div class="voxel-bar-track" id="claude-7d-bar"></div>
                 <div class="meter-meta">
-                  <span id="claude-7d-detail">0轮 · 0 Tok · $0/$0</span>
-                  <span class="meter-reset-tag" id="claude-30d-summary">无消耗</span>
+                  <span id="claude-7d-detail">—</span>
+                  <span class="meter-reset-tag" id="claude-30d-summary">—</span>
                 </div>
               </div>
             </div>
@@ -2540,12 +2557,12 @@
               <span class="panel-drag-handle">⠿</span>
               <span class="dot dot-gpt"></span>
               <span>OpenAI Codex / GPT</span>
-              <span class="badge badge-gpt" id="gpt-plan-badge">Plus $20</span>
+              <span class="badge badge-gpt" id="gpt-plan-badge">—</span>
               <span class="pixel-tag live-tag">LIVE</span>
             </div>
             <div class="quota-header-right">
               <span class="roi-pill" id="gpt-30d-inline">30d: $0.00 (0轮)</span>
-              <span class="roi-pill" id="gpt-roi-badge" style="color: var(--ok-color);">ROI --%</span>
+              <span class="roi-pill" id="gpt-roi-badge">ROI —</span>
             </div>
           </div>
 
@@ -2558,12 +2575,12 @@
               <div class="meter-box" id="box-gpt-5h" data-quota-pool="gpt-5h">
                 <div class="meter-top">
                   <span class="meter-title">5H 窗口</span>
-                  <span class="meter-pct" id="gpt-5h-pct">已用 0% · 剩 100%</span>
+                  <span class="meter-pct" id="gpt-5h-pct">—</span>
                 </div>
                 <div class="voxel-bar-track" id="gpt-5h-bar"></div>
                 <div class="meter-meta">
-                  <span id="gpt-5h-detail">0轮 · 0 Tok · $0/$0</span>
-                  <span class="meter-reset-tag" id="gpt-5h-reset">无消耗</span>
+                  <span id="gpt-5h-detail">—</span>
+                  <span class="meter-reset-tag" id="gpt-5h-reset">—</span>
                 </div>
               </div>
 
@@ -2575,12 +2592,12 @@
                     <button type="button" class="btn-weekly-breakdown btn-quota-reset" data-open-reset="gpt" title="查看 OpenAI / GPT 5H & 7D 官方自动读取重置时间并立即同步">⏱ 自动同步</button>
                     <span class="reset-mode-badge" id="gpt-7d-reset-badge" hidden></span>
                   </span>
-                  <span class="meter-pct" id="gpt-7d-pct">已用 0% · 剩 100%</span>
+                  <span class="meter-pct" id="gpt-7d-pct">—</span>
                 </div>
                 <div class="voxel-bar-track" id="gpt-7d-bar"></div>
                 <div class="meter-meta">
-                  <span id="gpt-7d-detail">0轮 · 0 Tok · $0/$0</span>
-                  <span class="meter-reset-tag" id="gpt-30d-summary">无消耗</span>
+                  <span id="gpt-7d-detail">—</span>
+                  <span class="meter-reset-tag" id="gpt-30d-summary">—</span>
                 </div>
               </div>
             </div>
@@ -2594,12 +2611,12 @@
               <span class="panel-drag-handle">⠿</span>
               <span class="dot dot-agy"></span>
               <span>Google Antigravity</span>
-              <span class="badge badge-agy" id="agy-plan-badge">Ultra 5x</span>
+              <span class="badge badge-agy" id="agy-plan-badge">—</span>
               <span class="pixel-tag live-tag">LIVE</span>
             </div>
             <div class="quota-header-right">
               <span class="roi-pill" id="agy-30d-inline">30d: $0.00 (0轮)</span>
-              <span class="roi-pill" id="agy-roi-badge" style="color: var(--ok-color);">ROI --%</span>
+              <span class="roi-pill" id="agy-roi-badge">ROI —</span>
             </div>
           </div>
 
@@ -2613,12 +2630,12 @@
               <div class="meter-box" id="box-agy-gemini-5h" data-quota-pool="agy-gemini-5h">
                 <div class="meter-top">
                   <span class="meter-title">Gem 5H</span>
-                  <span class="meter-pct" id="agy-5h-pct">0% · 剩 100%</span>
+                  <span class="meter-pct" id="agy-5h-pct">—</span>
                 </div>
                 <div class="voxel-bar-track" id="agy-5h-bar"></div>
                 <div class="meter-meta">
-                  <span id="agy-5h-detail">0轮 · $0/$0</span>
-                  <span class="meter-reset-tag" id="agy-5h-reset">无消耗</span>
+                  <span id="agy-5h-detail">—</span>
+                  <span class="meter-reset-tag" id="agy-5h-reset">—</span>
                 </div>
               </div>
 
@@ -2630,12 +2647,12 @@
                     <button type="button" class="btn-weekly-breakdown btn-quota-reset" data-open-reset="agy-gemini" title="查看 Gemini 5H & 7D 官方自动读取重置时间并立即同步">⏱ 自动同步</button>
                     <span class="reset-mode-badge" id="agy-gemini-7d-reset-badge" hidden></span>
                   </span>
-                  <span class="meter-pct" id="agy-7d-pct">0% · 剩 100%</span>
+                  <span class="meter-pct" id="agy-7d-pct">—</span>
                 </div>
                 <div class="voxel-bar-track" id="agy-7d-bar"></div>
                 <div class="meter-meta">
-                  <span id="agy-7d-detail">0轮 · $0/$0</span>
-                  <span class="meter-reset-tag" id="agy-30d-summary">无消耗</span>
+                  <span id="agy-7d-detail">—</span>
+                  <span class="meter-reset-tag" id="agy-30d-summary">—</span>
                 </div>
               </div>
             </div>
@@ -2651,12 +2668,12 @@
               <div class="meter-box" id="box-agy-tp-5h" data-quota-pool="agy-tp-5h">
                 <div class="meter-top">
                   <span class="meter-title">3P 5H</span>
-                  <span class="meter-pct" id="agy-tp-5h-pct">0% · 剩 100%</span>
+                  <span class="meter-pct" id="agy-tp-5h-pct">—</span>
                 </div>
                 <div class="voxel-bar-track" id="agy-tp-5h-bar"></div>
                 <div class="meter-meta">
-                  <span id="agy-tp-5h-detail">0轮 · $0/$0</span>
-                  <span class="meter-reset-tag" id="agy-tp-5h-reset">无消耗</span>
+                  <span id="agy-tp-5h-detail">—</span>
+                  <span class="meter-reset-tag" id="agy-tp-5h-reset">—</span>
                 </div>
               </div>
 
@@ -2668,12 +2685,12 @@
                     <button type="button" class="btn-weekly-breakdown btn-quota-reset" data-open-reset="agy-tp" title="查看 Antigravity 第三方 5H & 7D 官方自动读取重置时间并立即同步">⏱ 自动同步</button>
                     <span class="reset-mode-badge" id="agy-tp-7d-reset-badge" hidden></span>
                   </span>
-                  <span class="meter-pct" id="agy-tp-7d-pct">0% · 剩 100%</span>
+                  <span class="meter-pct" id="agy-tp-7d-pct">—</span>
                 </div>
                 <div class="voxel-bar-track" id="agy-tp-7d-bar"></div>
                 <div class="meter-meta">
-                  <span id="agy-tp-7d-detail">0轮 · $0/$0</span>
-                  <span class="meter-reset-tag" id="agy-tp-7d-reset">无消耗</span>
+                  <span id="agy-tp-7d-detail">—</span>
+                  <span class="meter-reset-tag" id="agy-tp-7d-reset">—</span>
                 </div>
               </div>
             </div>
@@ -3072,6 +3089,7 @@
       <div class="form-row">
         <label for="select-claude-plan">Claude 订阅套餐档位</label>
         <select id="select-claude-plan" class="select-input">
+          <option value="auto">自动检测</option>
           <option value="pro">Claude Pro ($20/月)</option>
           <option value="team">Claude Team ($30/月)</option>
           <option value="max5x">Claude Max 5x ($100/月)</option>
@@ -3082,6 +3100,7 @@
       <div class="form-row">
         <label for="select-agy-plan">Antigravity 订阅套餐档位</label>
         <select id="select-agy-plan" class="select-input">
+          <option value="auto">自动检测</option>
           <option value="pro">Google AI Pro ($20/月)</option>
           <option value="ultra5x">Gemini Ultra 5x (g1-ultra-lite)</option>
           <option value="ultra">Google AI Ultra 20x ($250/月)</option>
@@ -3091,6 +3110,7 @@
       <div class="form-row">
         <label for="select-gpt-plan">OpenAI / ChatGPT 订阅套餐档位</label>
         <select id="select-gpt-plan" class="select-input">
+          <option value="auto">自动检测</option>
           <option value="plus">ChatGPT Plus ($20/月)</option>
           <option value="team">ChatGPT Team ($30/月)</option>
           <option value="pro">ChatGPT Pro ($200/月)</option>
@@ -3107,6 +3127,7 @@
         <pre class="code-box" id="snippet-claude-statusline"></pre>
       </div>
 
+      <p id="settings-save-error" role="alert" hidden>无法保存套餐设置</p>
       <div style="display: flex; justify-content: flex-end; gap: 0.5rem; margin-block-start: 0.3rem;">
         <button type="button" class="btn" id="btn-cancel-settings">取消</button>
         <button type="submit" class="btn btn-primary">保存配置</button>
@@ -3167,7 +3188,7 @@
       <div class="wb-kpi-card">
         <div class="wb-kpi-label"><span id="wb-kpi4-label">本周累计等价价值</span><span id="wb-kpi4-tag">USD</span></div>
         <div class="wb-kpi-val" id="wb-total-cost">$0.00</div>
-        <div class="wb-kpi-sub" id="wb-budget-info">周预算 ~$-- (≈--个5h)</div>
+        <div class="wb-kpi-sub" id="wb-budget-info">—</div>
       </div>
       <div class="wb-kpi-card">
         <div class="wb-kpi-label"><span id="wb-kpi5-label">当前 7D 周期范围</span><span id="wb-reset-countdown">--</span></div>
@@ -3245,6 +3266,7 @@
 
       <!-- Platform Auto-Sync Status Banner -->
       <div class="qr-sync-banner" id="qr-sync-banner">
+        <span class="badge badge-today" id="qr-plan-tag">—</span>
         <div style="display: flex; align-items: center; gap: 0.48rem; min-inline-size: 0; flex: 1;">
           <span class="qr-sync-status-pill live" id="qr-diag-pill">● 自动读取中</span>
           <span id="qr-diag-reason" style="color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis;">--</span>
@@ -3649,9 +3671,10 @@
     }
 
     function renderFiveHourResetRows(fiveHour) {
-      if (!fiveHour) return '';
-      const resetTimeStr = fiveHour.resetsAt
-        ? `${fmtTz8YMD(fiveHour.resetsAt).slice(5)} ${fmtTz8HMS(fiveHour.resetsAt).slice(0, 5)}`
+      const resetAt = quotaResetAt(fiveHour);
+      if (!resetAt && !hasQuotaUsage(fiveHour)) return '';
+      const resetTimeStr = resetAt
+        ? `${fmtTz8YMD(resetAt).slice(5)} ${fmtTz8HMS(resetAt).slice(0, 5)}`
         : '待机（无活跃窗口）';
       const srcColor =
         fiveHour.resetSource === 'official_live'
@@ -3666,158 +3689,100 @@
           ? '◐'
           : '○';
       return `
-        <div class="tip-row"><span class="tip-label">窗口重置倒计时</span><span class="tip-val">${fmtResetCountdown(fiveHour.resetsAt)}</span></div>
+        <div class="tip-row"><span class="tip-label">窗口重置倒计时</span><span class="tip-val">${fmtResetCountdown(resetAt)}</span></div>
         <div class="tip-row"><span class="tip-label">下次重置时刻</span><span class="tip-val">${resetTimeStr}</span></div>
-        <div class="tip-row tip-total"><span class="tip-label">自动读取来源</span><span class="tip-val" style="color:${srcColor};">${srcIcon} ${fiveHour.resetSourceLabel || '自动追踪'}</span></div>
+        <div class="tip-row tip-total"><span class="tip-label">自动读取来源</span><span class="tip-val" style="color:${srcColor};">${srcIcon} ${escapeQuotaHtml(fiveHour.resetSourceLabel || '自动追踪')}</span></div>
       `;
     }
 
-    // Attach tooltips to Quota Meter Boxes
+    const noOfficialQuota = '无官方配额';
+    const quotaUsageUnknown = '用量未知';
+    const quotaPools = {
+      claude: { provider: 'claude', label: 'Claude', tone: 'claude' },
+      gpt: { provider: 'gpt', label: 'OpenAI / GPT', tone: 'gpt' },
+      'agy-gemini': { provider: 'antigravity', label: 'Antigravity Gemini', tone: 'agy' },
+      'agy-tp': { provider: 'antigravity', label: 'Antigravity 第三方', tone: 'tp' }
+    };
+
+    function getQuotaPool(poolKey) {
+      const pool = quotaPools[poolKey];
+      const plan = currentSnapshot?.quotaStatus?.[pool.provider];
+      return { ...pool, plan, quota: poolKey === 'agy-tp' ? plan?.thirdParty : plan };
+    }
+
+    const quotaPlanName = plan => !plan?.planName || plan.planName === 'Unknown plan' ? '未检测到套餐' : plan.planName;
+    const quotaPercent = value => Number.isFinite(value) ? `${value}%` : '—';
+    const knownBudget = budget => Number.isFinite(budget) && budget > 0;
+    const hasQuotaUsage = window => window?.available !== false && Number.isFinite(window?.usedPercentage);
+    const escapeQuotaHtml = value => String(value).replace(/[&<>"']/g, ch => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[ch]);
+
+    function quotaUsage(window, remaining = window?.remainingPercentage) {
+      if (window?.available === false) return noOfficialQuota;
+      if (!hasQuotaUsage(window)) return quotaUsageUnknown;
+      return `已用 ${quotaPercent(window.usedPercentage)} · 剩 ${quotaPercent(remaining)}`;
+    }
+
+    function quotaCost(cost, budget, compact = false) {
+      const format = compact ? fmtUsdShort : fmtUsd;
+      const amount = Number.isFinite(cost) ? format(cost) : '—';
+      return knownBudget(budget) ? `${amount} / ~$${budget}` : amount;
+    }
+
+    function quotaResetAt(window) {
+      const official = window?.resetSource === 'official_live' || window?.resetSource === 'official_cached';
+      return Number.isFinite(Date.parse(window?.resetsAt)) && window.available !== false && (official || hasQuotaUsage(window))
+        ? window.resetsAt : null;
+    }
+
+    function quotaTooltip(poolKey, isShort) {
+      const { label, tone, plan, quota } = getQuotaPool(poolKey);
+      const window = isShort ? quota?.fiveHour : quota?.sevenDay;
+      if (!window) return '';
+      const heading = isShort ? '⏱️ 5小时滚动配额' : '📅 7天周度滚动配额';
+      const header = `
+        <div class="tip-header quota-tip-header">
+          <span>${label} ${heading}</span>
+          <span class="tip-badge badge-${tone}">${escapeQuotaHtml(quotaPlanName(plan))}</span>
+        </div>
+      `;
+      if (window.available === false) return `${header}<div class="tip-row">${noOfficialQuota}</div>`;
+
+      const pct = window.usedPercentage;
+      const color = getBarColor(pct, `var(--${tone}-color)`);
+      const bar = hasQuotaUsage(window)
+        ? `<div class="tip-ratio-bar"><div style="background-color:${color}; width:${Math.min(100, pct)}%; height:100%;"></div></div>`
+        : '';
+      const resetAt = quotaResetAt(window);
+      const source = window.resetSourceLabel || quota.quotaSourceLabel;
+      const reset = isShort
+        ? renderFiveHourResetRows(window)
+        : `
+          ${resetAt ? `<div class="tip-row"><span class="tip-label">周限额重置倒计时</span><span class="tip-val">${fmtResetCountdown(resetAt)}</span></div>` : ''}
+          ${resetAt ? renderResetTipRows(window) : ''}
+          ${source ? `<div class="tip-row tip-total"><span class="tip-label">自动读取来源</span><span class="tip-val" style="color:${window.resetSource === 'official_live' ? 'var(--ok-color)' : 'var(--warn-color)'};">● ${escapeQuotaHtml(source)}</span></div>` : ''}
+        `;
+      const budget = isShort ? quota.fiveHourBudgetUsd : quota.sevenDayBudgetUsd;
+      const external = isShort ? quota.externalApi?.fiveHour : quota.externalApi?.sevenDay;
+      const externalNote = external?.turns > 0
+        ? `<div class="tip-row"><span class="tip-label">已排除 Vertex AI / API</span><span class="tip-val" style="color:var(--text-secondary);">${fmtUsd(external.costUsd)} (${external.turns}轮)</span></div>`
+        : '';
+      return `${header}
+        <div class="tip-row"><span class="tip-label">当前已用比例</span><span class="tip-val" style="color:${color};">${quotaUsage(window)}</span></div>
+        ${bar}
+        <div class="tip-row"><span class="tip-label">等价价值</span><span class="tip-val">${quotaCost(window.costUsd, budget)}</span></div>
+        <div class="tip-row"><span class="tip-label">交互总量</span><span class="tip-val">${window.turns} 轮 · ${fmtTokens(window.totalTokens)} Tok</span></div>
+        ${externalNote}
+        ${reset}
+      `;
+    }
+
     document.querySelectorAll('.meter-box[data-quota-pool]').forEach(box => {
       box.addEventListener('pointerenter', e => {
         if (!currentSnapshot) return;
         const pool = box.dataset.quotaPool;
-        const { quotaStatus } = currentSnapshot;
-        let html = '';
-        if (pool === 'claude-5h') {
-          const q = quotaStatus.claude;
-          const uPct = q.fiveHour.usedPercentage;
-          const color = uPct >= 85 ? 'var(--danger-color)' : uPct >= 65 ? 'var(--warn-color)' : 'var(--claude-color)';
-          html = `
-            <div class="tip-header">
-              <span>⏱️ Claude 5小时滚动配额</span>
-              <span class="tip-badge badge-claude">${q.planName}</span>
-            </div>
-            <div class="tip-row"><span class="tip-label">当前已用比例</span><span class="tip-val" style="color:${color};">${uPct}% (剩余 ${q.fiveHour.remainingPercentage}%)</span></div>
-            <div class="tip-ratio-bar"><div style="background-color:${color}; width:${Math.min(100, uPct)}%; height:100%;"></div></div>
-            <div class="tip-row"><span class="tip-label">窗口消耗金额</span><span class="tip-val">${fmtUsd(q.fiveHour.costUsd)} / ~$${q.fiveHourBudgetUsd}</span></div>
-            <div class="tip-row"><span class="tip-label">窗口交互统计</span><span class="tip-val">${q.fiveHour.turns} 轮 · ${fmtTokens(q.fiveHour.totalTokens)} Tok</span></div>
-            ${renderFiveHourResetRows(q.fiveHour)}
-          `;
-        } else if (pool === 'claude-7d') {
-          const q = quotaStatus.claude;
-          const uPct = q.sevenDay.usedPercentage;
-          const color = uPct >= 85 ? 'var(--danger-color)' : uPct >= 65 ? 'var(--warn-color)' : 'var(--claude-color)';
-          html = `
-            <div class="tip-header">
-              <span>📅 Claude 7天周度滚动配额</span>
-              <span class="tip-badge badge-claude">${q.planName}</span>
-            </div>
-            <div class="tip-row"><span class="tip-label">当前已用比例</span><span class="tip-val" style="color:${color};">${uPct}% (剩余 ${q.sevenDay.remainingPercentage}%)</span></div>
-            <div class="tip-ratio-bar"><div style="background-color:${color}; width:${Math.min(100, uPct)}%; height:100%;"></div></div>
-            <div class="tip-row"><span class="tip-label">周限额重置倒计时</span><span class="tip-val">${fmtResetCountdown(q.sevenDay.resetsAt)}</span></div>
-            ${renderResetTipRows(q.sevenDay)}
-            <div class="tip-row"><span class="tip-label">周累计消耗金额</span><span class="tip-val">${fmtUsd(q.sevenDay.costUsd)} / ~$${q.sevenDayBudgetUsd}</span></div>
-            <div class="tip-row"><span class="tip-label">周累计交互量</span><span class="tip-val">${q.sevenDay.turns} 轮 · ${fmtTokens(q.sevenDay.totalTokens)} Tok</span></div>
-            <div class="tip-row tip-total"><span class="tip-label">自动读取来源</span><span class="tip-val" style="color:${q.sevenDay.resetSource === 'official_live' ? 'var(--ok-color)' : 'var(--warn-color)'};">● ${q.sevenDay.resetSourceLabel || q.quotaSourceLabel}</span></div>
-          `;
-        } else if (pool === 'agy-gemini-5h') {
-          const q = quotaStatus.antigravity;
-          const uPct = q.fiveHour.usedPercentage;
-          const color = uPct >= 85 ? 'var(--danger-color)' : uPct >= 65 ? 'var(--warn-color)' : 'var(--agy-color)';
-          const ext5h = q.externalApi?.fiveHour;
-          const extNote5h = ext5h?.turns > 0
-            ? `<div class="tip-row"><span class="tip-label">已排除 Vertex AI / API</span><span class="tip-val" style="color:var(--text-secondary);">${fmtUsd(ext5h.costUsd)} (${ext5h.turns}轮)</span></div>`
-            : '';
-          html = `
-            <div class="tip-header">
-              <span>🟦 Gemini 原生 5H 窗口</span>
-              <span class="tip-badge badge-agy">Carbon · Neon · Argon · Hydrogen · Orchestrator</span>
-            </div>
-            <div class="tip-row"><span class="tip-label">已用百分比</span><span class="tip-val" style="color:${color};">${uPct}% (剩余 ${q.fiveHour.remainingPercentage}%)</span></div>
-            <div class="tip-ratio-bar"><div style="background-color:${color}; width:${Math.min(100, uPct)}%; height:100%;"></div></div>
-            <div class="tip-row"><span class="tip-label">等价价值 / 预算</span><span class="tip-val">${fmtUsd(q.fiveHour.costUsd)} / ~$${q.fiveHourBudgetUsd}</span></div>
-            <div class="tip-row"><span class="tip-label">交互总量</span><span class="tip-val">${q.fiveHour.turns} 轮 · ${fmtTokens(q.fiveHour.totalTokens)} Tok</span></div>
-            ${extNote5h}
-            ${renderFiveHourResetRows(q.fiveHour)}
-          `;
-        } else if (pool === 'agy-gemini-7d') {
-          const q = quotaStatus.antigravity;
-          const uPct = q.sevenDay.usedPercentage;
-          const color = uPct >= 85 ? 'var(--danger-color)' : uPct >= 65 ? 'var(--warn-color)' : 'var(--agy-color)';
-          const ext7d = q.externalApi?.sevenDay;
-          const extNote7d = ext7d?.turns > 0
-            ? `<div class="tip-row"><span class="tip-label">已排除 Vertex AI / API</span><span class="tip-val" style="color:var(--text-secondary);">${fmtUsd(ext7d.costUsd)} (${ext7d.turns}轮)</span></div>`
-            : '';
-          html = `
-            <div class="tip-header">
-              <span>🟦 Gemini 原生 7D 周限额</span>
-              <span class="tip-badge badge-agy">Carbon · Neon · Argon · Hydrogen · Orchestrator</span>
-            </div>
-            <div class="tip-row"><span class="tip-label">已用百分比</span><span class="tip-val" style="color:${color};">${uPct}% (剩余 ${q.sevenDay.remainingPercentage}%)</span></div>
-            <div class="tip-ratio-bar"><div style="background-color:${color}; width:${Math.min(100, uPct)}%; height:100%;"></div></div>
-            <div class="tip-row"><span class="tip-label">周限额刷新倒计时</span><span class="tip-val">${fmtResetCountdown(q.sevenDay.resetsAt)}</span></div>
-            ${renderResetTipRows(q.sevenDay)}
-            <div class="tip-row"><span class="tip-label">周累计价值 / 预算</span><span class="tip-val">${fmtUsd(q.sevenDay.costUsd)} / ~$${q.sevenDayBudgetUsd}</span></div>
-            <div class="tip-row"><span class="tip-label">周累计交互量</span><span class="tip-val">${q.sevenDay.turns} 轮 · ${fmtTokens(q.sevenDay.totalTokens)} Tok</span></div>
-            ${extNote7d}
-            <div class="tip-row tip-total"><span class="tip-label">自动读取来源</span><span class="tip-val" style="color:${q.sevenDay.resetSource === 'official_live' ? 'var(--ok-color)' : 'var(--warn-color)'};">● ${q.sevenDay.resetSourceLabel || 'Antigravity LanguageServer 直连'}</span></div>
-          `;
-        } else if (pool === 'agy-tp-5h' && quotaStatus.antigravity.thirdParty) {
-          const tp = quotaStatus.antigravity.thirdParty;
-          const uPct = tp.fiveHour.usedPercentage;
-          const color = uPct >= 85 ? 'var(--danger-color)' : uPct >= 65 ? 'var(--warn-color)' : 'var(--tp-color)';
-          html = `
-            <div class="tip-header">
-              <span>🟪 第三方 5小时模型池</span>
-              <span class="tip-badge badge-tp">Claude Opus/Sonnet 5.5 · GPT</span>
-            </div>
-            <div class="tip-row"><span class="tip-label">已用百分比</span><span class="tip-val" style="color:${color};">${uPct}% (剩余 ${tp.fiveHour.remainingPercentage}%)</span></div>
-            <div class="tip-ratio-bar"><div style="background-color:${color}; width:${Math.min(100, uPct)}%; height:100%;"></div></div>
-            <div class="tip-row"><span class="tip-label">等价价值 / 预算</span><span class="tip-val">${fmtUsd(tp.fiveHour.costUsd)} / ~$${tp.fiveHourBudgetUsd}</span></div>
-            <div class="tip-row"><span class="tip-label">交互总量</span><span class="tip-val">${tp.fiveHour.turns} 轮 · ${fmtTokens(tp.fiveHour.totalTokens)} Tok</span></div>
-            ${renderFiveHourResetRows(tp.fiveHour)}
-          `;
-        } else if (pool === 'agy-tp-7d' && quotaStatus.antigravity.thirdParty) {
-          const tp = quotaStatus.antigravity.thirdParty;
-          const uPct = tp.sevenDay.usedPercentage;
-          const color = uPct >= 85 ? 'var(--danger-color)' : uPct >= 65 ? 'var(--warn-color)' : 'var(--tp-color)';
-          html = `
-            <div class="tip-header">
-              <span>🟪 第三方 7天周限额</span>
-              <span class="tip-badge badge-tp">Claude Opus/Sonnet 5.5 · GPT</span>
-            </div>
-            <div class="tip-row"><span class="tip-label">已用百分比</span><span class="tip-val" style="color:${color};">${uPct}% (剩余 ${tp.sevenDay.remainingPercentage}%)</span></div>
-            <div class="tip-ratio-bar"><div style="background-color:${color}; width:${Math.min(100, uPct)}%; height:100%;"></div></div>
-            <div class="tip-row"><span class="tip-label">周限额刷新倒计时</span><span class="tip-val">${fmtResetCountdown(tp.sevenDay.resetsAt)}</span></div>
-            ${renderResetTipRows(tp.sevenDay)}
-            <div class="tip-row"><span class="tip-label">周累计价值 / 预算</span><span class="tip-val">${fmtUsd(tp.sevenDay.costUsd)} / ~$${tp.sevenDayBudgetUsd}</span></div>
-            <div class="tip-row"><span class="tip-label">周累计交互量</span><span class="tip-val">${tp.sevenDay.turns} 轮 · ${fmtTokens(tp.sevenDay.totalTokens)} Tok</span></div>
-            <div class="tip-row tip-total"><span class="tip-label">自动读取来源</span><span class="tip-val" style="color:${tp.sevenDay.resetSource === 'official_live' ? 'var(--ok-color)' : 'var(--warn-color)'};">● ${tp.sevenDay.resetSourceLabel || 'Antigravity 独立配额池直连'}</span></div>
-          `;
-        } else if (pool === 'gpt-5h' && quotaStatus.gpt) {
-          const q = quotaStatus.gpt;
-          const uPct = q.fiveHour.usedPercentage;
-          const color = uPct >= 85 ? 'var(--danger-color)' : uPct >= 65 ? 'var(--warn-color)' : 'var(--gpt-color)';
-          html = `
-            <div class="tip-header">
-              <span>🟩 OpenAI / GPT 5小时滚动配额</span>
-              <span class="tip-badge badge-gpt">${q.planName}</span>
-            </div>
-            <div class="tip-row"><span class="tip-label">当前已用比例</span><span class="tip-val" style="color:${color};">${uPct}% (剩余 ${q.fiveHour.remainingPercentage}%)</span></div>
-            <div class="tip-ratio-bar"><div style="background-color:${color}; width:${Math.min(100, uPct)}%; height:100%;"></div></div>
-            <div class="tip-row"><span class="tip-label">窗口消耗金额</span><span class="tip-val">${fmtUsd(q.fiveHour.costUsd)} / ~$${q.fiveHourBudgetUsd}</span></div>
-            <div class="tip-row"><span class="tip-label">窗口交互统计</span><span class="tip-val">${q.fiveHour.turns} 轮 · ${fmtTokens(q.fiveHour.totalTokens)} Tok</span></div>
-            ${renderFiveHourResetRows(q.fiveHour)}
-          `;
-        } else if (pool === 'gpt-7d' && quotaStatus.gpt) {
-          const q = quotaStatus.gpt;
-          const uPct = q.sevenDay.usedPercentage;
-          const color = uPct >= 85 ? 'var(--danger-color)' : uPct >= 65 ? 'var(--warn-color)' : 'var(--gpt-color)';
-          html = `
-            <div class="tip-header">
-              <span>🟩 OpenAI / GPT 7天周度滚动配额</span>
-              <span class="tip-badge badge-gpt">${q.planName}</span>
-            </div>
-            <div class="tip-row"><span class="tip-label">当前已用比例</span><span class="tip-val" style="color:${color};">${uPct}% (剩余 ${q.sevenDay.remainingPercentage}%)</span></div>
-            <div class="tip-ratio-bar"><div style="background-color:${color}; width:${Math.min(100, uPct)}%; height:100%;"></div></div>
-            <div class="tip-row"><span class="tip-label">周限额重置倒计时</span><span class="tip-val">${fmtResetCountdown(q.sevenDay.resetsAt)}</span></div>
-            ${renderResetTipRows(q.sevenDay)}
-            <div class="tip-row"><span class="tip-label">周累计消耗金额</span><span class="tip-val">${fmtUsd(q.sevenDay.costUsd)} / ~$${q.sevenDayBudgetUsd}</span></div>
-            <div class="tip-row"><span class="tip-label">周累计交互量</span><span class="tip-val">${q.sevenDay.turns} 轮 · ${fmtTokens(q.sevenDay.totalTokens)} Tok</span></div>
-            <div class="tip-row tip-total"><span class="tip-label">自动读取来源</span><span class="tip-val" style="color:${q.sevenDay.resetSource === 'official_live' ? 'var(--ok-color)' : 'var(--warn-color)'};">● ${q.sevenDay.resetSourceLabel || q.quotaSourceLabel || 'Codex 周期已对齐'}</span></div>
-          `;
-        }
+        const html = quotaTooltip(pool.slice(0, -3), pool.endsWith('-5h'));
         if (html) showTooltip(html, e);
       });
       box.addEventListener('pointermove', updateTooltipPos);
@@ -3826,8 +3791,10 @@
 
     let triedAutoUpgradeBackend = false;
     let upgradePollRetries = 0;
+    let snapshotRequestId = 0;
 
     async function fetchSnapshot(force = false) {
+      const requestId = ++snapshotRequestId;
       const statusEl = document.getElementById('scan-status');
       statusEl.textContent = dashboardLanguage === 'ja'
         ? (force ? '公式の利用枠を同期中…' : '集計中…')
@@ -3835,7 +3802,9 @@
       try {
         const forceParam = force ? '&force=1' : '';
         const res = await dashboardFetch(`/api/snapshot?days=${selectedDays}&tz=${encodeURIComponent(selectedTimezone)}${forceParam}`);
-        currentSnapshot = await res.json();
+        const snapshot = await res.json();
+        if (requestId !== snapshotRequestId) return;
+        currentSnapshot = snapshot;
         if (!currentSnapshot || Number(currentSnapshot.engineVersion || 0) < 10) {
           if (upgradePollRetries < 2) {
             upgradePollRetries += 1;
@@ -3857,6 +3826,7 @@
         statusEl.textContent = `${updated} ${currentSnapshot.scanDurationMs}ms · ${tStr} (${tzBadge})`;
         renderAll();
       } catch (err) {
+        if (requestId !== snapshotRequestId) return;
         const error = dashboardLanguage === 'ja' ? 'エラー · ' : 'ERR: ';
         statusEl.textContent = error + err.message;
       }
@@ -3941,125 +3911,65 @@
         `C ${totals.claude.sessions} · A ${totals.antigravity.sessions} · G ${gptTotals.sessions} 会话${speedBadge}`;
     }
 
+    function renderQuotaMeter(id, resetId, window, budget, tone) {
+      const unavailable = window.available === false;
+      const remaining = Number.isFinite(window.remainingPercentage) ? Math.round(window.remainingPercentage) : null;
+      document.getElementById(`${id}-pct`).textContent = quotaUsage(window, window.nativeRemainingPct ?? remaining);
+      if (hasQuotaUsage(window)) {
+        renderVoxelBar(`${id}-bar`, window.usedPercentage, `var(--${tone}-color)`);
+      } else {
+        document.getElementById(`${id}-bar`).replaceChildren();
+      }
+      document.getElementById(`${id}-detail`).textContent = unavailable ? '' :
+        `${window.turns}轮 · ${fmtTokens(window.totalTokens)} · ${quotaCost(window.costUsd, budget, true)}`;
+      const resetAt = quotaResetAt(window);
+      const resetTag = document.getElementById(resetId);
+      resetTag.textContent = resetAt || hasQuotaUsage(window) ? fmtResetCountdown(resetAt) : '';
+      resetTag.hidden = !resetTag.textContent;
+    }
+
     function renderQuotaCards() {
-      const { quotaStatus, hookScriptPath } = currentSnapshot;
+      for (const poolKey of Object.keys(quotaPools)) {
+        const { plan, quota, tone } = getQuotaPool(poolKey);
+        if (!quota) continue;
+        const id = poolKey === 'agy-gemini' ? 'agy' : poolKey;
+        if (plan === quota) {
+          const planBadge = document.getElementById(`${id}-plan-badge`);
+          const name = quotaPlanName(plan);
+          const source = plan.planSource === 'manual' ? '手动选择' : '自动检测';
+          planBadge.textContent = name;
+          planBadge.title = `${name} · ${source}`;
 
-      // 1. Claude Quota Console
-      const cq = quotaStatus.claude;
-      document.getElementById('claude-plan-badge').textContent = cq.planName.replace('Claude ', '');
-      document.getElementById('claude-30d-inline').textContent =
-        `30d: ${fmtUsdShort(cq.thirtyDay.costUsd)} (${cq.thirtyDay.turns.toLocaleString()}轮 · ${fmtTokens(cq.thirtyDay.totalTokens)})`;
-      document.getElementById('claude-roi-badge').textContent =
-        `回本 ${fmtRoi(cq.thirtyDay.roiMultiplier)}x`;
-
-      document.getElementById('claude-5h-pct').textContent =
-        `已用 ${cq.fiveHour.usedPercentage}% · 剩 ${Math.round(cq.fiveHour.remainingPercentage)}%`;
-      renderVoxelBar('claude-5h-bar', cq.fiveHour.usedPercentage, 'var(--claude-color)');
-      document.getElementById('claude-5h-detail').textContent =
-        `${cq.fiveHour.turns}轮 · ${fmtTokens(cq.fiveHour.totalTokens)} · ${fmtUsdShort(cq.fiveHour.costUsd)}/~${fmtUsdShort(cq.fiveHourBudgetUsd)}`;
-      document.getElementById('claude-5h-reset').textContent = fmtResetCountdown(cq.fiveHour.resetsAt);
-
-      document.getElementById('claude-7d-pct').textContent =
-        `已用 ${cq.sevenDay.usedPercentage}% · 剩 ${Math.round(cq.sevenDay.remainingPercentage)}%`;
-      renderVoxelBar('claude-7d-bar', cq.sevenDay.usedPercentage, 'var(--claude-color)');
-      document.getElementById('claude-7d-detail').textContent =
-        `${cq.sevenDay.turns}轮 · ${fmtTokens(cq.sevenDay.totalTokens)} · ${fmtUsdShort(cq.sevenDay.costUsd)}/~${fmtUsdShort(cq.sevenDayBudgetUsd)}`;
-      document.getElementById('claude-30d-summary').textContent = fmtResetCountdown(cq.sevenDay.resetsAt);
-      renderResetModeBadge('claude-7d-reset-badge', cq.sevenDay.resetInfo);
-
-      // 2. Antigravity Quota Console
-      const aq = quotaStatus.antigravity;
-      document.getElementById('agy-plan-badge').textContent = aq.planName
-        .replace('Gemini ', '')
-        .replace(' (g1-ultra-lite)', '');
-      document.getElementById('agy-30d-inline').textContent =
-        `30d: ${fmtUsdShort(aq.thirtyDay.costUsd)} (${aq.thirtyDay.turns.toLocaleString()}轮 · ${fmtTokens(aq.thirtyDay.totalTokens)})`;
-      document.getElementById('agy-roi-badge').textContent =
-        `回本 ${fmtRoi(aq.thirtyDay.roiMultiplier)}x`;
-
-      const agy5hRem = aq.fiveHour.nativeRemainingPct ?? Math.round(aq.fiveHour.remainingPercentage);
-      document.getElementById('agy-5h-pct').textContent =
-        `已用 ${aq.fiveHour.usedPercentage}% · 剩 ${agy5hRem}%`;
-      renderVoxelBar('agy-5h-bar', aq.fiveHour.usedPercentage, 'var(--agy-color)');
-      document.getElementById('agy-5h-detail').textContent =
-        `${aq.fiveHour.turns}轮 · ${fmtTokens(aq.fiveHour.totalTokens)} · ${fmtUsdShort(aq.fiveHour.costUsd)}/~${fmtUsdShort(aq.fiveHourBudgetUsd)}`;
-      document.getElementById('agy-5h-reset').textContent = fmtResetCountdown(aq.fiveHour.resetsAt);
-
-      const agy7dRem = aq.sevenDay.nativeRemainingPct ?? Math.round(aq.sevenDay.remainingPercentage);
-      document.getElementById('agy-7d-pct').textContent =
-        `已用 ${aq.sevenDay.usedPercentage}% · 剩 ${agy7dRem}%`;
-      renderVoxelBar('agy-7d-bar', aq.sevenDay.usedPercentage, 'var(--agy-color)');
-      document.getElementById('agy-7d-detail').textContent =
-        `${aq.sevenDay.turns}轮 · ${fmtTokens(aq.sevenDay.totalTokens)} · ${fmtUsdShort(aq.sevenDay.costUsd)}/~${fmtUsdShort(aq.sevenDayBudgetUsd)}`;
-      document.getElementById('agy-30d-summary').textContent = fmtResetCountdown(aq.sevenDay.resetsAt);
-      renderResetModeBadge('agy-gemini-7d-reset-badge', aq.sevenDay.resetInfo);
-
-      if (aq.thirdParty) {
-        const tp = aq.thirdParty;
-        const tp5hRem = tp.fiveHour.nativeRemainingPct ?? Math.round(tp.fiveHour.remainingPercentage);
-        document.getElementById('agy-tp-5h-pct').textContent =
-          `已用 ${tp.fiveHour.usedPercentage}% · 剩 ${tp5hRem}%`;
-        renderVoxelBar('agy-tp-5h-bar', tp.fiveHour.usedPercentage, 'var(--tp-color)');
-        document.getElementById('agy-tp-5h-detail').textContent =
-          `${tp.fiveHour.turns}轮 · ${fmtTokens(tp.fiveHour.totalTokens)} · ${fmtUsd(tp.fiveHour.costUsd)}/~${fmtUsdShort(tp.fiveHourBudgetUsd)}`;
-        document.getElementById('agy-tp-5h-reset').textContent = fmtResetCountdown(tp.fiveHour.resetsAt);
-
-        const tp7dRem = tp.sevenDay.nativeRemainingPct ?? Math.round(tp.sevenDay.remainingPercentage);
-        document.getElementById('agy-tp-7d-pct').textContent =
-          `已用 ${tp.sevenDay.usedPercentage}% · 剩 ${tp7dRem}%`;
-        renderVoxelBar('agy-tp-7d-bar', tp.sevenDay.usedPercentage, 'var(--tp-color)');
-        document.getElementById('agy-tp-7d-detail').textContent =
-          `${tp.sevenDay.turns}轮 · ${fmtTokens(tp.sevenDay.totalTokens)} · ${fmtUsd(tp.sevenDay.costUsd)}/~${fmtUsdShort(tp.sevenDayBudgetUsd)}`;
-        document.getElementById('agy-tp-7d-reset').textContent = fmtResetCountdown(tp.sevenDay.resetsAt);
-        renderResetModeBadge('agy-tp-7d-reset-badge', tp.sevenDay.resetInfo);
-        const tp30dEl = document.getElementById('tp-30d-inline');
-        if (tp30dEl) {
-          tp30dEl.textContent = `7D: ${fmtUsdShort(tp.sevenDay.costUsd || 0)} (${(tp.sevenDay.turns || 0).toLocaleString()}轮 · ${fmtTokens(tp.sevenDay.totalTokens || 0)})`;
+          const month = plan.thirtyDay;
+          document.getElementById(`${id}-30d-inline`).textContent =
+            `30d: ${fmtUsdShort(month.costUsd)} (${month.turns.toLocaleString()}轮 · ${fmtTokens(month.totalTokens)})`;
+          const hasRoi = knownBudget(plan.monthlyPriceUsd) && Number.isFinite(month.roiMultiplier);
+          const roi = document.getElementById(`${id}-roi-badge`);
+          roi.textContent = hasRoi ? `回本 ${fmtRoi(month.roiMultiplier)}x` : 'ROI —';
+          roi.style.color = hasRoi ? 'var(--ok-color)' : '';
+        } else {
+          const week = quota.sevenDay;
+          document.getElementById('tp-30d-inline').textContent =
+            `7D: ${fmtUsdShort(week.costUsd)} (${week.turns.toLocaleString()}轮 · ${fmtTokens(week.totalTokens)})`;
         }
+
+        renderQuotaMeter(`${id}-5h`, `${id}-5h-reset`, quota.fiveHour, quota.fiveHourBudgetUsd, tone);
+        const weeklyResetId = poolKey === 'agy-tp' ? 'agy-tp-7d-reset' : `${id}-30d-summary`;
+        renderQuotaMeter(`${id}-7d`, weeklyResetId, quota.sevenDay, quota.sevenDayBudgetUsd, tone);
+        renderResetModeBadge(`${poolKey}-7d-reset-badge`, quotaResetAt(quota.sevenDay) ? quota.sevenDay.resetInfo : null);
       }
 
-      // 1.5 OpenAI Codex / GPT Quota Console
-      const gq = quotaStatus.gpt;
-      if (gq) {
-        document.getElementById('gpt-plan-badge').textContent = gq.planName.replace('ChatGPT ', '');
-        document.getElementById('gpt-30d-inline').textContent =
-          `30d: ${fmtUsdShort(gq.thirtyDay.costUsd)} (${gq.thirtyDay.turns.toLocaleString()}轮 · ${fmtTokens(gq.thirtyDay.totalTokens)})`;
-        document.getElementById('gpt-roi-badge').textContent =
-          `回本 ${fmtRoi(gq.thirtyDay.roiMultiplier)}x`;
-
-        document.getElementById('gpt-5h-pct').textContent =
-          `已用 ${gq.fiveHour.usedPercentage}% · 剩 ${Math.round(gq.fiveHour.remainingPercentage)}%`;
-        renderVoxelBar('gpt-5h-bar', gq.fiveHour.usedPercentage, 'var(--gpt-color)');
-        document.getElementById('gpt-5h-detail').textContent =
-          `${gq.fiveHour.turns}轮 · ${fmtTokens(gq.fiveHour.totalTokens)} · ${fmtUsdShort(gq.fiveHour.costUsd)}/~${fmtUsdShort(gq.fiveHourBudgetUsd)}`;
-        document.getElementById('gpt-5h-reset').textContent = fmtResetCountdown(gq.fiveHour.resetsAt);
-
-        document.getElementById('gpt-7d-pct').textContent =
-          `已用 ${gq.sevenDay.usedPercentage}% · 剩 ${Math.round(gq.sevenDay.remainingPercentage)}%`;
-        renderVoxelBar('gpt-7d-bar', gq.sevenDay.usedPercentage, 'var(--gpt-color)');
-        document.getElementById('gpt-7d-detail').textContent =
-          `${gq.sevenDay.turns}轮 · ${fmtTokens(gq.sevenDay.totalTokens)} · ${fmtUsdShort(gq.sevenDay.costUsd)}/~${fmtUsdShort(gq.sevenDayBudgetUsd)}`;
-        document.getElementById('gpt-30d-summary').textContent = fmtResetCountdown(gq.sevenDay.resetsAt);
-        renderResetModeBadge('gpt-7d-reset-badge', gq.sevenDay.resetInfo);
-
-        const gptPlanSelect = document.getElementById('select-gpt-plan');
-        if (gptPlanSelect) {
-          gptPlanSelect.value = gq.planId || currentSnapshot.settings.gptPlan || 'plus';
-        }
-      }
-
-      document.getElementById('select-claude-plan').value = cq.planId || currentSnapshot.settings.claudePlan || 'pro';
-      document.getElementById('select-agy-plan').value = aq.planId || currentSnapshot.settings.antigravityPlan || 'ultra5x';
       document.getElementById('snippet-claude-statusline').textContent = JSON.stringify(
         {
           statusLine: {
             type: 'command',
-            command: `node "${hookScriptPath}" --claude-statusline`
+            command: `node "${currentSnapshot.hookScriptPath}" --claude-statusline`
           }
         },
         null,
         2
       );
+      if (settingsDialog.open) renderPlanSettings();
     }
 
     // Helper: Split non-negative values into rounded percentages summing to 100 (zeros stay 0)
@@ -4967,80 +4877,36 @@
 
     function renderWeeklyBreakdownModal() {
       if (!currentSnapshot || !currentSnapshot.quotaStatus) return;
-      const { quotaStatus } = currentSnapshot;
       const poolKey = selectedWeeklyPool || 'claude';
       const viewMode = selectedWeeklyView || 'daily';
-
-      let poolName = '🟧 Claude 7天周额度';
-      let planTag = '';
-      let monthlyPriceUsd = 0;
-      let colorVar = 'var(--claude-color)';
-      let sevenDayObj = null;
-      let fiveHourBudget = 0;
-      let sevenDayBudget = 0;
-      let sourceNote = '';
-
-      if (poolKey === 'claude') {
-        const cq = quotaStatus.claude;
-        poolName = dashboardLanguage === 'ja' ? '🟧 Claude' : '🟧 Claude 7天周额度';
-        planTag = cq.planName;
-        monthlyPriceUsd = cq.monthlyPriceUsd || 0;
-        colorVar = 'var(--claude-color)';
-        sevenDayObj = cq.sevenDay;
-        fiveHourBudget = cq.fiveHourBudgetUsd;
-        sevenDayBudget = cq.sevenDayBudgetUsd;
-        sourceNote = cq.quotaSourceLabel || 'Claude 官方周周期对齐';
-      } else if (poolKey === 'gpt') {
-        const gq = quotaStatus.gpt;
-        poolName = dashboardLanguage === 'ja' ? '🟩 GPT' : '🟩 OpenAI / GPT 7天周额度';
-        planTag = gq?.planName || 'ChatGPT Plus';
-        monthlyPriceUsd = gq?.monthlyPriceUsd || 0;
-        colorVar = 'var(--gpt-color)';
-        sevenDayObj = gq?.sevenDay;
-        fiveHourBudget = gq?.fiveHourBudgetUsd || 45;
-        sevenDayBudget = gq?.sevenDayBudgetUsd || 315;
-        sourceNote = gq?.quotaSourceLabel || 'OpenAI Codex 周周期对齐';
-      } else if (poolKey === 'agy-gemini') {
-        const aq = quotaStatus.antigravity;
-        poolName = dashboardLanguage === 'ja' ? '🟦 Antigravity Gemini' : '🟦 Antigravity Gemini 原生池';
-        planTag = aq.planName;
-        monthlyPriceUsd = aq.monthlyPriceUsd || 0;
-        colorVar = 'var(--agy-color)';
-        sevenDayObj = aq.sevenDay;
-        fiveHourBudget = aq.fiveHourBudgetUsd;
-        sevenDayBudget = aq.sevenDayBudgetUsd;
-        sourceNote = 'Carbon · Neon · Argon · Hydrogen · Orchestrator · 3.8 Flash 原生池';
-      } else if (poolKey === 'agy-tp') {
-        const aq = quotaStatus.antigravity;
-        const tp = aq.thirdParty;
-        poolName = dashboardLanguage === 'ja' ? '🟪 Antigravity サードパーティ枠' : '🟪 Antigravity 第三方池 (Claude/GPT)';
-        planTag = tp?.groupName || 'Claude & GPT';
-        monthlyPriceUsd = aq.monthlyPriceUsd || 0;
-        colorVar = 'var(--tp-color)';
-        sevenDayObj = tp?.sevenDay;
-        fiveHourBudget = tp?.fiveHourBudgetUsd || 15.6;
-        sevenDayBudget = tp?.sevenDayBudgetUsd || 31.1;
-        sourceNote = tp?.modelsLabel || 'Claude Opus/Sonnet · GPT';
-      }
-
-      const bd = sevenDayObj?.dailyBreakdown;
-      const wh = sevenDayObj?.weeklyHistory;
+      const { plan, quota, label, tone } = getQuotaPool(poolKey);
+      const colorVar = `var(--${tone}-color)`;
       const isJapanese = dashboardLanguage === 'ja';
+      const fiveHour = quota?.fiveHour;
+      const sevenDay = quota?.sevenDay;
+      const hasFiveHour = fiveHour?.available !== false;
+      const hasSevenDay = sevenDay?.available !== false;
+      const fiveHourBudget = hasFiveHour ? quota?.fiveHourBudgetUsd : null;
+      const sevenDayBudget = hasSevenDay ? quota?.sevenDayBudgetUsd : null;
+      const budgetLabel = knownBudget(sevenDayBudget)
+        ? isJapanese ? `週予算 約$${sevenDayBudget}` : `周预算 ~$${sevenDayBudget}`
+        : '';
+      const monthlyPriceUsd = plan?.monthlyPriceUsd;
+      const bd = sevenDay?.dailyBreakdown;
+      const wh = sevenDay?.weeklyHistory;
+      const cycles = wh?.cycles || [];
       const historyCount = wh?.cyclesCount || 0;
-
-      const planTagEl = document.getElementById('wb-plan-tag');
-      const shortPlanTag = String(planTag || '')
-        .replace(/\s*\(.*?\)/g, '')
-        .replace(/^(Claude|Gemini|Google\s+AI|ChatGPT)\s+/i, '')
-        .trim();
-      planTagEl.textContent = shortPlanTag || planTag;
-      planTagEl.title = planTag;
-      const ri = sevenDayObj?.resetInfo;
-      const sourceText = ri?.note ? `${sourceNote} · ${ri.note}` : sourceNote;
-      document.getElementById('wb-source-note').textContent = sourceText;
+      const historyAverage = knownBudget(sevenDayBudget) || cycles.some(c => c.isOfficialQuota) ? wh?.avgUsedPct : null;
+      const currentUsed = hasQuotaUsage(sevenDay) ? sevenDay.usedPercentage : null;
+      const resetAt = quotaResetAt(sevenDay);
+      const ri = hasSevenDay ? sevenDay?.resetInfo : null;
+      const sourceNote = quota?.quotaSourceLabel || plan?.quotaSourceLabel || '—';
+      document.getElementById('wb-plan-tag').textContent = quotaPlanName(plan);
+      document.getElementById('wb-source-note').textContent = ri?.note ? `${sourceNote} · ${ri.note}` : sourceNote;
 
       const wbResetPill = document.getElementById('wb-reset-status-pill');
       if (wbResetPill) {
+        wbResetPill.hidden = !Number.isFinite(currentUsed) && !resetAt;
         if (ri?.mode === 'in_cycle') {
           wbResetPill.textContent = '🔄 周内重置 (自然时间不变)';
           wbResetPill.style.color = 'var(--warn-color)';
@@ -5087,49 +4953,52 @@
         dailyTable.hidden = true;
         historyTable.hidden = false;
         document.getElementById('wb-table-caption').textContent =
-          dashboardLanguage === 'ja' ? `${poolName}の利用履歴` : `${poolName} · 以往周期周额度与等额 API 价格统计`;
+          dashboardLanguage === 'ja' ? `${label}の利用履歴` : `${label} · 以往周期周额度与等额 API 价格统计`;
 
         if (quickPill) {
-          quickPill.textContent = `📅 返回本周每日 (${sevenDayObj?.usedPercentage ?? 0}% · ${fmtUsd(sevenDayObj?.costUsd ?? 0)}) →`;
+          quickPill.textContent = `📅 返回本周每日 (${quotaPercent(currentUsed)} · ${quotaCost(sevenDay?.costUsd)}) →`;
           quickPill.title = '切回本周每日消耗与 5 小时窗口明细';
         }
 
-        const cycles = wh?.cycles || [];
         document.getElementById('wb-kpi1-label').textContent = '统计以往周期';
         document.getElementById('wb-used-pct').textContent = isJapanese ? `${historyCount}件` : `${historyCount} 个周期`;
         document.getElementById('wb-used-pct').style.color = 'var(--text-primary)';
-        let historySources = '暂无已完成的历史周期';
-        if (cycles.length > 0) {
-          historySources = isJapanese
-            ? `公式記録 ${wh.officialCyclesCount}件 · 推計 ${wh.estimatedCyclesCount}件`
-            : `官方记录 ${wh.officialCyclesCount} 期 · 估算 ${wh.estimatedCyclesCount} 期`;
+        const historySources = [];
+        if (wh?.officialCyclesCount > 0) {
+          historySources.push(isJapanese ? `公式記録 ${wh.officialCyclesCount}件` : `官方记录 ${wh.officialCyclesCount} 期`);
         }
-        document.getElementById('wb-rem-pct').textContent = historySources;
+        if (knownBudget(sevenDayBudget) && wh?.estimatedCyclesCount > 0) {
+          historySources.push(isJapanese ? `推計 ${wh.estimatedCyclesCount}件` : `估算 ${wh.estimatedCyclesCount} 期`);
+        }
+        document.getElementById('wb-rem-pct').textContent =
+          historySources.join(' · ') || (cycles.length ? '用量记录' : '暂无已完成的历史周期');
 
         document.getElementById('wb-kpi2-label').textContent = dashboardLanguage === 'ja' ? '累計API換算額' : '往期累计等额 API';
         document.getElementById('wb-kpi2-tag').textContent = 'USD';
         document.getElementById('wb-5h-count').textContent = fmtUsd(wh?.totalCostUsd || 0);
-        const allWithCurCost = (wh?.totalCostUsd || 0) + (sevenDayObj?.costUsd || 0);
+        const allWithCurCost = (wh?.totalCostUsd || 0) + (sevenDay?.costUsd || 0);
         document.getElementById('wb-5h-equiv').textContent =
           `含本周累计 ${fmtUsd(allWithCurCost)}`;
 
         document.getElementById('wb-kpi3-label').textContent = '周期平均周额度';
         document.getElementById('wb-active-days').textContent = dashboardLanguage === 'ja' ? '平均' : 'AVG';
-        document.getElementById('wb-avg-daily-pct').textContent = `${wh?.avgUsedPct ?? 0}%`;
-        document.getElementById('wb-peak-day').textContent = isJapanese
-          ? `5時間枠 平均${wh?.avgFiveHourWindows ?? 0}回`
-          : `平均每周期 ${wh?.avgFiveHourWindows ?? 0} 个 5h 窗口`;
+        document.getElementById('wb-avg-daily-pct').textContent = quotaPercent(historyAverage);
+        document.getElementById('wb-peak-day').textContent = hasFiveHour && Number.isFinite(wh?.avgFiveHourWindows)
+          ? isJapanese
+            ? `5時間枠 平均${wh.avgFiveHourWindows}回`
+            : `平均每周期 ${wh.avgFiveHourWindows} 个 5h 窗口`
+          : hasFiveHour ? '—' : noOfficialQuota;
 
         document.getElementById('wb-kpi4-label').textContent = dashboardLanguage === 'ja' ? '平均API換算額' : '周期平均等额 API';
         document.getElementById('wb-kpi4-tag').textContent = isJapanese ? 'USD' : '$/周';
         document.getElementById('wb-total-cost').textContent = fmtUsd(wh?.avgCostUsd || 0);
         document.getElementById('wb-budget-info').textContent =
-          `单期最高 ${fmtUsd(wh?.maxCostUsd || 0)} · 参考周预算 ~$${sevenDayBudget}`;
+          `单期最高 ${quotaCost(wh?.maxCostUsd)}${budgetLabel ? ` · ${budgetLabel}` : ''}`;
 
         document.getElementById('wb-kpi5-label').textContent = '往期时间跨度';
-        document.getElementById('wb-reset-countdown').textContent = dashboardLanguage === 'ja'
-          ? `5時間枠 ${wh?.totalFiveHourWindows || 0}回`
-          : `${wh?.totalFiveHourWindows || 0} 个5h`;
+        document.getElementById('wb-reset-countdown').textContent = hasFiveHour && Number.isFinite(wh?.totalFiveHourWindows)
+          ? isJapanese ? `5時間枠 ${wh.totalFiveHourWindows}回` : `${wh.totalFiveHourWindows} 个5h`
+          : '—';
         document.getElementById('wb-cycle-range').textContent =
           wh?.earliestCycleStartAt && wh?.latestCycleEndAt
             ? `${fmtShortDate(wh.earliestCycleStartAt)} → ${fmtShortDate(wh.latestCycleEndAt)}`
@@ -5152,12 +5021,17 @@
         const maxCycleCost = Math.max(1, wh.maxCostUsd || 0);
         tbody.innerHTML = cycles
           .map(c => {
-            const pctBarWidth = c.usedPercentage > 0 ? Math.max(3, Math.min(100, c.usedPercentage)) : 0;
-            const pctBarColor = getBarColor(c.usedPercentage, colorVar);
+            const budgetKnown = knownBudget(sevenDayBudget) && knownBudget(c.budgetUsd);
+            const usedPct = c.isOfficialQuota || budgetKnown ? c.usedPercentage : null;
+            const pctBarWidth = usedPct > 0 ? Math.max(3, Math.min(100, usedPct)) : 0;
+            const pctBarColor = getBarColor(usedPct, colorVar);
             const costBarWidth = c.costUsd > 0 ? Math.max(3, Math.min(100, (c.costUsd / maxCycleCost) * 100)) : 0;
+            const source = escapeQuotaHtml(c.quotaSourceLabel || '');
             const srcBadge = c.isOfficialQuota
-              ? `<span class="wb-source-badge official" title="${c.quotaSourceLabel}">官方记录</span>`
-              : `<span class="wb-source-badge estimated" title="${c.quotaSourceLabel}：按当前参考周预算 $${c.budgetUsd} 估算">估算</span>`;
+              ? `<span class="wb-source-badge official" title="${source}">官方记录</span>`
+              : budgetKnown && Number.isFinite(usedPct)
+              ? `<span class="wb-source-badge estimated" title="${source}">估算</span>`
+              : '';
             const resetModeBadge =
               c.resetMode === 'in_cycle'
                 ? `<span class="wb-source-badge in-cycle" title="周内重置前段 · 原定自然重置时间: ${fmtShortDT(c.naturalResetsAt)}">周内重置前段</span>`
@@ -5168,16 +5042,18 @@
               c.isEarlyReset && c.naturalResetsAt && c.naturalResetsAt !== c.cycleEndAt
                 ? `<div style="font-size:0.59rem;color:var(--text-dim);font-weight:500;">原定自然重置: ${fmtShortDT(c.naturalResetsAt)}</div>`
                 : '';
-            const pctSub =
-              c.isOfficialQuota
-                ? `参考预算占比 ${c.budgetRatioPct}%`
-                : c.usedPercentage > 100
-                ? `超当前参考周预算 (${c.budgetRatioPct}%)`
-                : `按周预算 ~$${c.budgetUsd} 估算`;
-            const roiSub =
-              monthlyPriceUsd > 0
-                ? `占周预算 ${c.budgetRatioPct}% · 约套餐 ${(c.costUsd / monthlyPriceUsd).toFixed(1)}×`
-                : `占周预算 ${c.budgetRatioPct}%`;
+            const budgetRatio = budgetKnown && Number.isFinite(c.budgetRatioPct)
+              ? `参考预算占比 ${quotaPercent(c.budgetRatioPct)}`
+              : '';
+            const roiSub = knownBudget(monthlyPriceUsd) && Number.isFinite(c.costUsd)
+              ? `约套餐 ${(c.costUsd / monthlyPriceUsd).toFixed(1)}×`
+              : '';
+            const windowCount = hasFiveHour && Number.isFinite(c.fiveHourWindowsCount)
+              ? isJapanese ? `${c.fiveHourWindowsCount}回` : `${c.fiveHourWindowsCount} 个 5h 窗口`
+              : '—';
+            const windowEquivalent = knownBudget(fiveHourBudget) && Number.isFinite(c.fiveHourEquivalents)
+              ? isJapanese ? `約${c.fiveHourEquivalents}回分` : `折合 ${c.fiveHourEquivalents} 个满载 5h`
+              : '';
 
             return `
               <tr>
@@ -5194,12 +5070,12 @@
                 </td>
                 <td>
                   <div class="wb-bar-wrap">
-                    <span style="font-family:var(--font-mono);font-weight:800;min-inline-size:52px;color:${c.usedPercentage > 0 ? 'var(--text-primary)' : 'var(--text-dim)'};">${c.usedPercentage}%</span>
-                    <div class="wb-bar-track" title="${pctSub}">
+                    <span style="font-family:var(--font-mono);font-weight:800;min-inline-size:52px;color:${usedPct > 0 ? 'var(--text-primary)' : 'var(--text-dim)'};">${quotaPercent(usedPct)}</span>
+                    ${Number.isFinite(usedPct) ? `<div class="wb-bar-track" title="${budgetRatio}">
                       <div class="wb-bar-fill" style="width:${pctBarWidth}%;background-color:${pctBarColor};"></div>
-                    </div>
+                    </div>` : ''}
                   </div>
-                  <div style="font-size:0.6rem;color:var(--text-dim);margin-block-start:0.1rem;">${pctSub}</div>
+                  <div style="font-size:0.6rem;color:var(--text-dim);margin-block-start:0.1rem;">${budgetRatio}</div>
                 </td>
                 <td class="num">
                   <div class="wb-cost-bar-wrap">
@@ -5211,8 +5087,8 @@
                   </div>
                 </td>
                 <td>
-                  <span style="font-weight:700;">${isJapanese ? `${c.fiveHourWindowsCount}回` : `${c.fiveHourWindowsCount} 个 5h 窗口`}</span>
-                  <div style="font-size:0.62rem;color:var(--text-secondary);">${isJapanese ? `約${c.fiveHourEquivalents}回分` : `折合 ${c.fiveHourEquivalents} 个满载 5h`}</div>
+                  <span style="font-weight:700;">${windowCount}</span>
+                  <div style="font-size:0.62rem;color:var(--text-secondary);">${windowEquivalent}</div>
                 </td>
                 <td class="num" style="font-weight:700;">
                   ${c.activeDaysCount} 天
@@ -5235,12 +5111,14 @@
         tfoot.innerHTML = `
           <tr style="background-color:var(--bg-pod);font-weight:800;">
             <td>${isJapanese ? `合計・平均 (${historyCount}件)` : `合计 / 周期均值 (${wh.cyclesCount} 期)`}</td>
-            <td style="font-family:var(--font-mono);">均 ${wh.avgUsedPct}%</td>
+            <td style="font-family:var(--font-mono);">均 ${quotaPercent(historyAverage)}</td>
             <td class="num" style="font-family:var(--font-mono);">
               总 ${fmtUsd(wh.totalCostUsd)}
               <div style="font-size:0.62rem;color:var(--text-secondary);font-weight:600;">${isJapanese ? `期間平均 ${fmtUsd(wh.avgCostUsd)}` : `均 ${fmtUsd(wh.avgCostUsd)} / 周期`}</div>
             </td>
-            <td>${isJapanese ? `計${wh.totalFiveHourWindows}回（平均${wh.avgFiveHourWindows}回）` : `共 ${wh.totalFiveHourWindows} 个 (均 ${wh.avgFiveHourWindows}/周)`}</td>
+            <td>${hasFiveHour && Number.isFinite(wh.totalFiveHourWindows) && Number.isFinite(wh.avgFiveHourWindows)
+              ? isJapanese ? `計${wh.totalFiveHourWindows}回（平均${wh.avgFiveHourWindows}回）` : `共 ${wh.totalFiveHourWindows} 个 (均 ${wh.avgFiveHourWindows}/周)`
+              : '—'}</td>
             <td class="num">--</td>
             <td class="num">${wh.totalTurns.toLocaleString()} 轮<div style="font-size:0.62rem;color:var(--text-secondary);font-weight:600;">${fmtTokens(wh.totalTokens)}</div></td>
             <td class="num">--</td>
@@ -5254,13 +5132,13 @@
       dailyTable.hidden = false;
       historyTable.hidden = true;
       document.getElementById('wb-table-caption').textContent =
-        dashboardLanguage === 'ja' ? `${poolName}の日別利用明細` : `${poolName} · 每日消耗与 5 小时窗口统计`;
+        dashboardLanguage === 'ja' ? `${label}の日別利用明細` : `${label} · 每日消耗与 5 小时窗口统计`;
 
       if (quickPill) {
         const historyLabel = isJapanese ? `利用履歴 ${historyCount}件` : `往期 ${historyCount} 周期`;
         quickPill.textContent =
           historyCount > 0
-            ? `📚 ${historyLabel} · 累计 ${fmtUsd(wh.totalCostUsd)} (均 ${wh.avgUsedPct}%) →`
+            ? `📚 ${historyLabel} · 累计 ${fmtUsd(wh.totalCostUsd)}${Number.isFinite(historyAverage) ? ` (均 ${quotaPercent(historyAverage)})` : ''} →`
             : '📚 查看以往周期统计 →';
         quickPill.title = isJapanese ? '利用履歴を表示' : '点击查看以往周期周额度与等额 API 价格统计';
       }
@@ -5273,66 +5151,69 @@
       document.getElementById('wb-kpi4-tag').textContent = 'USD';
       document.getElementById('wb-kpi5-label').textContent = dashboardLanguage === 'ja' ? '集計期間' : '当前 7D 周期范围';
 
-      if (!bd) {
-        document.getElementById('wb-days-tbody').innerHTML =
-          `<tr><td colspan="8" style="text-align:center;color:var(--text-secondary);padding:1.4rem;">暂无周额度每日统计数据</td></tr>`;
+      document.getElementById('wb-used-pct').textContent = hasSevenDay ? quotaPercent(currentUsed) : noOfficialQuota;
+      document.getElementById('wb-used-pct').style.color = getBarColor(currentUsed, colorVar);
+      document.getElementById('wb-rem-pct').textContent =
+        Number.isFinite(sevenDay?.remainingPercentage) && hasSevenDay ? `剩余 ${quotaPercent(sevenDay.remainingPercentage)}` : '';
+
+      document.getElementById('wb-5h-count').textContent = hasFiveHour && Number.isFinite(bd?.totalFiveHourWindowsCount)
+        ? isJapanese ? `${bd.totalFiveHourWindowsCount}回` : `${bd.totalFiveHourWindowsCount} 个窗口`
+        : hasFiveHour ? '—' : noOfficialQuota;
+      document.getElementById('wb-5h-equiv').textContent = knownBudget(fiveHourBudget) && Number.isFinite(bd?.totalFiveHourEquivalents)
+        ? isJapanese ? `5時間枠 約${bd.totalFiveHourEquivalents}回分` : `累计折合 ${bd.totalFiveHourEquivalents} 个满载 5h`
+        : '';
+
+      document.getElementById('wb-active-days').textContent = bd && hasSevenDay ? `${bd.activeDaysCount}/${bd.days.length} 天活跃` : '';
+      document.getElementById('wb-avg-daily-pct').textContent = Number.isFinite(currentUsed) && Number.isFinite(bd?.avgDailyWeeklyPct)
+        ? `${quotaPercent(bd.avgDailyWeeklyPct)} / 日` : '—';
+      document.getElementById('wb-peak-day').textContent = Number.isFinite(currentUsed) && Number.isFinite(bd?.peakDay?.weeklyQuotaPct)
+        ? `最高 ${bd.peakDay.shortDate}(${displayWeeklyWeekday(bd.peakDay)}) ${quotaPercent(bd.peakDay.weeklyQuotaPct)}`
+        : '';
+
+      document.getElementById('wb-total-cost').textContent = hasSevenDay ? quotaCost(sevenDay?.costUsd) : '—';
+      const ratioLabel = budgetLabel && knownBudget(fiveHourBudget) && Number.isFinite(bd?.fiveHourToWeeklyRatio)
+        ? isJapanese ? `（5時間枠 約${bd.fiveHourToWeeklyRatio}回分）` : ` (≈${bd.fiveHourToWeeklyRatio}个 5h 满额)`
+        : '';
+      document.getElementById('wb-budget-info').textContent = budgetLabel + ratioLabel;
+
+      document.getElementById('wb-reset-countdown').textContent = resetAt ? fmtResetCountdown(resetAt) : '—';
+      document.getElementById('wb-cycle-range').textContent = resetAt
+        ? `${fmtShortDT(sevenDay.cycleStartAt)} → ${fmtShortDT(resetAt)}` : '—';
+      document.getElementById('wb-cycle-turns').textContent = sevenDay && hasSevenDay
+        ? `本周累计 ${sevenDay.turns.toLocaleString()} 轮 · ${fmtTokens(sevenDay.totalTokens)} Tok` : '';
+
+      const tbody = document.getElementById('wb-days-tbody');
+      if (!bd || !hasSevenDay) {
+        tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--text-secondary);padding:1.4rem;">暂无周额度每日统计数据</td></tr>`;
         return;
       }
-
-      document.getElementById('wb-used-pct').textContent = `${bd.totalWeeklyUsedPct}%`;
-      document.getElementById('wb-used-pct').style.color = getBarColor(bd.totalWeeklyUsedPct, colorVar);
-      document.getElementById('wb-rem-pct').textContent = `剩余 ${bd.remainingWeeklyPct}%`;
-
-      document.getElementById('wb-5h-count').textContent = dashboardLanguage === 'ja'
-        ? `${bd.totalFiveHourWindowsCount}回`
-        : `${bd.totalFiveHourWindowsCount} 个窗口`;
-      document.getElementById('wb-5h-equiv').textContent = isJapanese
-        ? `5時間枠 約${bd.totalFiveHourEquivalents}回分`
-        : `累计折合 ${bd.totalFiveHourEquivalents} 个满载 5h`;
-
-      document.getElementById('wb-active-days').textContent =
-        `${bd.activeDaysCount}/${bd.days.length} 天活跃`;
-      document.getElementById('wb-avg-daily-pct').textContent = `${bd.avgDailyWeeklyPct}% / 日`;
-      document.getElementById('wb-peak-day').textContent = bd.peakDay
-        ? `最高 ${bd.peakDay.shortDate}(${displayWeeklyWeekday(bd.peakDay)}) ${bd.peakDay.weeklyQuotaPct}%`
-        : '本周暂无消耗';
-
-      document.getElementById('wb-total-cost').textContent = fmtUsd(sevenDayObj.costUsd);
-      document.getElementById('wb-budget-info').textContent = isJapanese
-        ? `週予算 約$${sevenDayBudget}（5時間枠 約${bd.fiveHourToWeeklyRatio}回分）`
-        : `周预算 ~$${sevenDayBudget} (≈${bd.fiveHourToWeeklyRatio}个 5h 满额)`;
-
-      document.getElementById('wb-reset-countdown').textContent = fmtResetCountdown(bd.resetsAt);
-      document.getElementById('wb-cycle-range').textContent =
-        `${fmtShortDT(bd.cycleStartAt)} → ${fmtShortDT(bd.resetsAt)}`;
-      document.getElementById('wb-cycle-turns').textContent =
-        `本周累计 ${sevenDayObj.turns.toLocaleString()} 轮 · ${fmtTokens(sevenDayObj.totalTokens)} Tok`;
-
+      const showDailyPercent = Number.isFinite(currentUsed);
       const maxDayWeeklyPct = Math.max(
         5,
         ...bd.days.map(d => d.weeklyQuotaPct || 0)
       );
 
-      const tbody = document.getElementById('wb-days-tbody');
       tbody.innerHTML = bd.days
         .map(d => {
-          const barWidth = d.weeklyQuotaPct > 0
-            ? Math.max(3, Math.min(100, (d.weeklyQuotaPct / Math.max(25, maxDayWeeklyPct * 1.15)) * 100))
+          const dayPct = showDailyPercent ? d.weeklyQuotaPct : null;
+          const barWidth = dayPct > 0
+            ? Math.max(3, Math.min(100, (dayPct / Math.max(25, maxDayWeeklyPct * 1.15)) * 100))
             : 0;
-          const barColor = getBarColor(d.weeklyQuotaPct * 2.2, colorVar);
+          const barColor = getBarColor(dayPct * 2.2, colorVar);
 
-          let winHtml = `<span style="color:var(--text-dim);">${isJapanese ? '0回' : '0 个窗口'}</span>`;
-          if (d.fiveHourWindowsCount > 0) {
+          let winHtml = `<span style="color:var(--text-dim);">${hasFiveHour && d.fiveHourWindowsCount === 0 ? (isJapanese ? '0回' : '0 个窗口') : '—'}</span>`;
+          if (hasFiveHour && d.fiveHourWindowsCount > 0) {
             const pills = d.fiveHourWindows
-              .map(
-                w =>
-                  `<span class="wb-win-pill" title="5小时窗口 #${w.windowIndex} (${w.rangeLabel})：当日在此窗口内交互 ${w.turns} 轮，等价 ${fmtUsd(w.costUsd)}，约消耗该 5h 窗口 ${w.fiveHourUsedPct}%">⏱️ ${w.startLabel} (${w.fiveHourUsedPct}%)</span>`
-              )
+              .map(w => {
+                const pct = knownBudget(fiveHourBudget) && Number.isFinite(w.fiveHourUsedPct)
+                  ? ` (${quotaPercent(w.fiveHourUsedPct)})` : '';
+                return `<span class="wb-win-pill" title="5小时窗口 #${w.windowIndex} (${w.rangeLabel}) · ${w.turns} 轮 · ${fmtUsd(w.costUsd)}">⏱️ ${w.startLabel}${pct}</span>`;
+              })
               .join('');
-            const winCount = dashboardLanguage === 'ja' ? `${d.fiveHourWindowsCount}回` : `${d.fiveHourWindowsCount} 个 5h 窗口`;
-            const winEquivalent = isJapanese
-              ? `（約<strong>${d.fiveHourEquivalent}</strong>回分）`
-              : `(折合 <strong>${d.fiveHourEquivalent}</strong> 个满载 5h)`;
+            const winCount = isJapanese ? `${d.fiveHourWindowsCount}回` : `${d.fiveHourWindowsCount} 个 5h 窗口`;
+            const winEquivalent = knownBudget(fiveHourBudget) && Number.isFinite(d.fiveHourEquivalent)
+              ? isJapanese ? `（約<strong>${d.fiveHourEquivalent}</strong>回分）` : `(折合 <strong>${d.fiveHourEquivalent}</strong> 个满载 5h)`
+              : '';
             winHtml = `
               <div style="display:flex;align-items:center;justify-content:space-between;gap:0.4rem;flex-wrap:wrap;">
                 <div>
@@ -5363,17 +5244,17 @@
               </td>
               <td>
                 <div class="wb-bar-wrap">
-                  <span style="font-family:var(--font-mono);font-weight:800;min-inline-size:48px;color:${d.weeklyQuotaPct > 0 ? 'var(--text-primary)' : 'var(--text-dim)'};">${d.weeklyQuotaPct}%</span>
-                  <div class="wb-bar-track" title="当日消耗周额度 ${d.weeklyQuotaPct}% (占本周 100% 总额度的比例)">
+                  <span style="font-family:var(--font-mono);font-weight:800;min-inline-size:48px;color:${dayPct > 0 ? 'var(--text-primary)' : 'var(--text-dim)'};">${quotaPercent(dayPct)}</span>
+                  ${Number.isFinite(dayPct) ? `<div class="wb-bar-track" title="当日消耗周额度 ${quotaPercent(dayPct)} (占本周 100% 总额度的比例)">
                     <div class="wb-bar-fill" style="width:${barWidth}%;background-color:${barColor};"></div>
-                  </div>
+                  </div>` : ''}
                 </div>
               </td>
               <td class="num" style="font-weight:700;color:${d.shareOfUsedPct > 0 ? 'var(--text-primary)' : 'var(--text-dim)'};">
-                ${d.shareOfUsedPct}%
+                ${quotaPercent(showDailyPercent ? d.shareOfUsedPct : null)}
               </td>
               <td class="num" style="color:var(--text-secondary);">
-                ${d.isFuture ? '--' : `${d.cumulativeWeeklyPct}%`}
+                ${quotaPercent(showDailyPercent && !d.isFuture ? d.cumulativeWeeklyPct : null)}
               </td>
               <td style="white-space:normal;min-inline-size:240px;">
                 ${winHtml}
@@ -5790,6 +5671,24 @@
     const settingsDialog = document.getElementById('settings-dialog');
     const settingsHeader = document.getElementById('settings-dialog-header');
     makeDialogDraggable(settingsDialog, settingsHeader, 'voxel-settings-dialog');
+    const planSelects = {
+      claude: document.getElementById('select-claude-plan'),
+      antigravity: document.getElementById('select-agy-plan'),
+      gpt: document.getElementById('select-gpt-plan')
+    };
+
+    function renderPlanSettings(useSavedSelection = false) {
+      for (const [provider, select] of Object.entries(planSelects)) {
+        const detectedName = currentSnapshot?.quotaStatus?.[provider]?.detectedPlanName || '未检测到套餐';
+        const label = `自动检测 (${detectedName})`;
+        select.options[0].textContent = label;
+        select.title = label;
+        if (useSavedSelection) {
+          const saved = currentSnapshot?.settings?.[`${provider}Plan`];
+          select.value = Array.from(select.options).some(option => option.value === saved) ? saved : 'auto';
+        }
+      }
+    }
 
     function setupDialogMaximize(dialog, buttonId) {
       const button = document.getElementById(buttonId);
@@ -5967,69 +5866,34 @@
     makeDialogDraggable(quotaResetDialog, quotaResetHeader, 'voxel-quota-reset-dialog');
     let selectedResetPool = 'agy-gemini';
 
-    function getQuotaResetPoolData(poolKey) {
-      const qs = currentSnapshot?.quotaStatus;
-      const diags = currentSnapshot?.quotaSyncDiagnostics || {};
-      if (!qs) return null;
-      if (poolKey === 'claude') {
-        return {
-          label: 'Claude',
-          platform: 'claude',
-          fiveHour: qs.claude?.fiveHour,
-          sevenDay: qs.claude?.sevenDay,
-          budget5h: qs.claude?.fiveHourBudgetUsd || 34,
-          budget7d: qs.claude?.sevenDayBudgetUsd || 470,
-          diag: qs.claude?.syncDiagnostic || diags.claude || null
-        };
-      }
-      if (poolKey === 'gpt') {
-        return {
-          label: 'OpenAI / GPT',
-          platform: 'gpt',
-          fiveHour: qs.gpt?.fiveHour,
-          sevenDay: qs.gpt?.sevenDay,
-          budget5h: qs.gpt?.fiveHourBudgetUsd || 26.5,
-          budget7d: qs.gpt?.sevenDayBudgetUsd || 99.4,
-          diag: qs.gpt?.syncDiagnostic || diags.gpt || null
-        };
-      }
-      if (poolKey === 'agy-gemini') {
-        return {
-          label: 'AGY Gemini',
-          platform: 'antigravity',
-          fiveHour: qs.antigravity?.fiveHour,
-          sevenDay: qs.antigravity?.sevenDay,
-          budget5h: qs.antigravity?.fiveHourBudgetUsd || 81.6,
-          budget7d: qs.antigravity?.sevenDayBudgetUsd || 385,
-          diag: qs.antigravity?.syncDiagnostic || diags.antigravity || null
-        };
-      }
-      if (poolKey === 'agy-tp') {
-        return {
-          label: 'AGY 第三方',
-          platform: 'antigravity',
-          fiveHour: qs.antigravity?.thirdParty?.fiveHour,
-          sevenDay: qs.antigravity?.thirdParty?.sevenDay,
-          budget5h: qs.antigravity?.thirdParty?.fiveHourBudgetUsd || 15.6,
-          budget7d: qs.antigravity?.thirdParty?.sevenDayBudgetUsd || 31.1,
-          diag: qs.antigravity?.syncDiagnostic || diags.antigravity || null
-        };
-      }
-      return null;
-    }
-
-    function applySourcePill(el, resetSource) {
-      if (!el) return;
-      if (resetSource === 'official_live') {
-        el.className = 'qr-sync-status-pill live';
-        el.textContent = '● 官方实时直连';
-      } else if (resetSource === 'official_cached') {
-        el.className = 'qr-sync-status-pill cached';
-        el.textContent = '◐ 官方周期对齐';
+    function renderQuotaDiagnosticWindow(id, window, budget) {
+      const unavailable = window?.available === false;
+      const pill = document.getElementById(`qr-${id}-src-pill`);
+      const source = window?.resetSource;
+      if (!unavailable && source === 'official_live') {
+        pill.className = 'qr-sync-status-pill live';
+        pill.textContent = '● 官方实时直连';
+      } else if (!unavailable && source === 'official_cached') {
+        pill.className = 'qr-sync-status-pill cached';
+        pill.textContent = '◐ 官方周期对齐';
+      } else if (hasQuotaUsage(window)) {
+        pill.className = 'qr-sync-status-pill estimated';
+        pill.textContent = '○ 本地推算';
       } else {
-        el.className = 'qr-sync-status-pill estimated';
-        el.textContent = '○ 本地推算';
+        pill.className = 'qr-sync-status-pill';
+        pill.textContent = '—';
       }
+
+      const resetAt = quotaResetAt(window);
+      const startAt = resetAt || hasQuotaUsage(window) ? window?.cycleStartAt : null;
+      const usage = quotaUsage(window);
+      document.getElementById(`qr-${id}-usage`).textContent = window && !unavailable
+        ? `${usage} (${quotaCost(window.costUsd, budget)})` : usage;
+      document.getElementById(`qr-${id}-start`).textContent = startAt ? fmtTz8Full(startAt) : '—';
+      document.getElementById(`qr-${id}-reset`).textContent = resetAt ? fmtTz8Full(resetAt) : hasQuotaUsage(window) ? '待机' : '—';
+      document.getElementById(`qr-${id}-countdown`).textContent = resetAt || hasQuotaUsage(window) ? fmtResetCountdown(resetAt) : '—';
+      document.getElementById(`qr-${id}-desc`).textContent = unavailable ? '' :
+        window?.officialDescription || window?.resetInfo?.note || window?.resetSourceLabel || '';
     }
 
     function renderQuotaResetModal() {
@@ -6038,11 +5902,12 @@
         btn.classList.toggle('active', btn.dataset.qrPool === selectedResetPool);
       });
 
-      const poolData = getQuotaResetPoolData(selectedResetPool);
-      const fh = poolData?.fiveHour;
-      const sd = poolData?.sevenDay;
-      const ri = sd?.resetInfo;
-      const diag = poolData?.diag;
+      const { plan, quota, provider } = getQuotaPool(selectedResetPool);
+      const fh = quota?.fiveHour;
+      const sd = quota?.sevenDay;
+      const ri = sd?.available === false ? null : sd?.resetInfo;
+      const diag = plan?.syncDiagnostic || currentSnapshot.quotaSyncDiagnostics?.[provider];
+      document.getElementById('qr-plan-tag').textContent = quotaPlanName(plan);
       const resetState = currentSnapshot?.quotaResets?.[selectedResetPool];
 
       // Sync diagnostic banner
@@ -6069,27 +5934,8 @@
         diagSyncedAt.textContent = lastSyncTs ? `同步于 ${fmtTz8Full(lastSyncTs)}` : '尚未直连同步';
       }
 
-      // 5H window card
-      applySourcePill(document.getElementById('qr-5h-src-pill'), fh?.resetSource);
-      document.getElementById('qr-5h-usage').textContent = fh
-        ? `已用 ${fh.usedPercentage}% · 剩 ${fh.remainingPercentage}% (${fmtUsd(fh.costUsd)})`
-        : '--';
-      document.getElementById('qr-5h-start').textContent = fh?.cycleStartAt ? fmtTz8Full(fh.cycleStartAt) : '--';
-      document.getElementById('qr-5h-reset').textContent = fh?.resetsAt ? fmtTz8Full(fh.resetsAt) : '待机（无活跃窗口）';
-      document.getElementById('qr-5h-countdown').textContent = fh?.resetsAt ? fmtResetCountdown(fh.resetsAt) : '待机';
-      document.getElementById('qr-5h-desc').textContent =
-        fh?.officialDescription || fh?.resetSourceLabel || '';
-
-      // 7D window card
-      applySourcePill(document.getElementById('qr-7d-src-pill'), sd?.resetSource);
-      document.getElementById('qr-7d-usage').textContent = sd
-        ? `已用 ${sd.usedPercentage}% · 剩 ${sd.remainingPercentage}% (${fmtUsd(sd.costUsd)} / ~$${poolData.budget7d})`
-        : '--';
-      document.getElementById('qr-7d-start').textContent = sd?.cycleStartAt ? fmtTz8Full(sd.cycleStartAt) : '--';
-      document.getElementById('qr-7d-reset').textContent = sd?.resetsAt ? fmtTz8Full(sd.resetsAt) : '待机';
-      document.getElementById('qr-7d-countdown').textContent = sd?.resetsAt ? fmtResetCountdown(sd.resetsAt) : '待机';
-      document.getElementById('qr-7d-desc').textContent =
-        sd?.officialDescription || ri?.note || sd?.resetSourceLabel || '';
+      renderQuotaDiagnosticWindow('5h', fh, quota?.fiveHourBudgetUsd);
+      renderQuotaDiagnosticWindow('7d', sd, quota?.sevenDayBudgetUsd);
 
       const revertBtn = document.getElementById('btn-revert-quota-reset');
       if (revertBtn) {
@@ -6116,7 +5962,7 @@
                   <span style="font-family:var(--font-mono);color:var(--text-primary);white-space:nowrap;">${fmtTz8YMD(ev.resetAt).slice(5)} ${fmtTz8HMS(ev.resetAt).slice(0, 5)}</span>
                   <span style="color:var(--text-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${ev.note || ''}">${ev.note || ''}</span>
                 </div>
-                <span style="font-family:var(--font-mono);color:var(--text-secondary);white-space:nowrap;">前段 ${ev.prevUsedPct ?? 0}%</span>
+                <span style="font-family:var(--font-mono);color:var(--text-secondary);white-space:nowrap;">前段 ${quotaPercent(ev.prevUsedPct)}</span>
               </div>
             `;
           }).join('');
@@ -6288,24 +6134,41 @@
       localStorage.setItem('ai-usage-theme', next);
     });
 
-    document.getElementById('btn-open-settings').addEventListener('click', () => settingsDialog.showModal());
+    const settingsSaveError = document.getElementById('settings-save-error');
+    document.getElementById('btn-open-settings').addEventListener('click', () => {
+      settingsSaveError.hidden = true;
+      renderPlanSettings(true);
+      settingsDialog.showModal();
+    });
     document.getElementById('btn-close-dialog').addEventListener('click', () => closeTopLayer(settingsDialog));
     document.getElementById('btn-cancel-settings').addEventListener('click', () => closeTopLayer(settingsDialog));
 
     document.getElementById('settings-form').addEventListener('submit', async e => {
       e.preventDefault();
-      const payload = {
-        claudePlan: document.getElementById('select-claude-plan').value,
-        antigravityPlan: document.getElementById('select-agy-plan').value,
-        gptPlan: document.getElementById('select-gpt-plan').value
-      };
-      await dashboardFetch('/api/settings', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      closeTopLayer(settingsDialog);
-      fetchSnapshot();
+      const submit = e.currentTarget.querySelector('button[type="submit"]');
+      if (submit.disabled) return;
+      submit.disabled = true;
+      settingsSaveError.hidden = true;
+      const payload = Object.fromEntries(Object.entries(planSelects).map(([provider, select]) => [`${provider}Plan`, select.value]));
+      try {
+        const response = await dashboardFetch('/api/settings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (!response.ok) {
+          settingsSaveError.hidden = false;
+          return;
+        }
+        const { settings } = await response.json();
+        if (currentSnapshot) currentSnapshot.settings = settings;
+        closeTopLayer(settingsDialog);
+        await fetchSnapshot();
+      } catch {
+        settingsSaveError.hidden = false;
+      } finally {
+        submit.disabled = false;
+      }
     });
 
     // -------------------------------------------------------------

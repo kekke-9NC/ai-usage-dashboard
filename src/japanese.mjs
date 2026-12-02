@@ -59,7 +59,7 @@ export function localizeDashboardHtml(html, language) {
   });
 }
 
-const PRESENTATION_KEYS = new Set(['planName', 'quotaSourceLabel', 'resetSourceLabel', 'sourceLabel', 'tierLabel', 'reason', 'message', 'detail']);
+const PRESENTATION_KEYS = new Set(['planName', 'detectedPlanName', 'quotaSourceLabel', 'resetSourceLabel', 'sourceLabel', 'tierLabel', 'reason', 'message', 'detail']);
 const API_STATUS_BRANCHES = new Set(['quotaStatus', 'quotaResets', 'diagnostics', 'quotaSyncDiagnostics', 'tierCostStats']);
 const RESET_PERCENT = String.raw`-?\d+(?:\.\d+)?(?:e[+-]\d+)?%`;
 const RESET_DATETIME = String.raw`\d{2}-\d{2}T\d{2}:\d{2}`;

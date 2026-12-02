@@ -9,6 +9,18 @@ import {
 } from './collector.mjs';
 import { MODEL_REGISTRY_PATHS } from './model-registry.mjs';
 
+const noOfficialQuota = '无官方配额';
+const quotaPercent = value => Number.isFinite(value) ? `${value}%` : '—';
+const knownBudget = value => Number.isFinite(value) && value > 0;
+
+function quotaUsage(window, nativeRemaining = false) {
+  if (window?.available === false) return noOfficialQuota;
+  if (!Number.isFinite(window?.usedPercentage)) return '用量未知';
+  const hasNative = nativeRemaining && Number.isFinite(window.nativeRemainingPct);
+  const remaining = hasNative ? window.nativeRemainingPct : window.remainingPercentage;
+  return `已用 ${quotaPercent(window.usedPercentage)} (${hasNative ? '面板剩余' : '剩余'} ${quotaPercent(remaining)})`;
+}
+
 // `node src/cli.mjs models` : sync the live model list from Antigravity & show how each model is priced
 if (process.argv[2] === 'models') {
   const live = await fetchAntigravityOfficialQuota();
@@ -42,7 +54,7 @@ if (process.argv[2] === 'resets') {
       : '自然周期 (无活动重置覆盖)';
     console.log(`  • ${pool.padEnd(11)} : ${status}`);
     for (const ev of (info.events || []).slice(0, 3)) {
-      console.log(`      - ${ev.resetAt} | ${modeLabel[ev.mode] || ev.mode} (${ev.source}) | 前段 ${ev.prevUsedPct ?? 0}% | ${ev.note || ''}`);
+      console.log(`      - ${ev.resetAt} | ${modeLabel[ev.mode] || ev.mode} (${ev.source}) | 前段 ${quotaPercent(ev.prevUsedPct)} | ${ev.note || ''}`);
     }
   }
   console.log('');
@@ -69,7 +81,7 @@ if (process.argv[2] === 'reset') {
   console.log(`\n[周额度重置成功] ${pool} -> ${label}`);
   console.log(`  ├─ 新起算时间   : ${sd.cycleStartAt}`);
   console.log(`  ├─ 自然重置时间 : ${sd.resetsAt || '—'}`);
-  console.log(`  └─ 重算后已用   : ${sd.usedPercentage}% (剩余 ${sd.remainingPercentage}%) | ${sd.turns} 轮 | $${sd.costUsd.toFixed(2)}\n`);
+  console.log(`  └─ 重算后用量   : ${quotaUsage(sd)} | ${sd.turns} 轮 | $${sd.costUsd.toFixed(2)}\n`);
   process.exit(0);
 }
 
@@ -115,25 +127,30 @@ const fmtResetTag = sd => {
   return ` [${tag}${startStr ? ` @ ${startStr}` : ''}]`;
 };
 
+function formatQuotaWindow(window, budget, nativeRemaining = false) {
+  if (window?.available === false) return noOfficialQuota;
+  if (!window) return '用量未知';
+  const official = window.resetSource === 'official_live' || window.resetSource === 'official_cached';
+  const reset = Number.isFinite(Date.parse(window.resetsAt)) && (official || Number.isFinite(window.usedPercentage))
+    ? ` | 重置 ${new Date(window.resetsAt).toLocaleString()}${fmtResetTag(window)}`
+    : '';
+  const budgetSuffix = knownBudget(budget) ? ` / ~$${budget}` : '';
+  return `${quotaUsage(window, nativeRemaining)} | ${window.turns} 轮 | ${fmtTok(window.totalTokens)} tokens | 等价 $${window.costUsd.toFixed(2)}${budgetSuffix}${reset}`;
+}
+
 for (const key of ['claude', 'gpt', 'antigravity']) {
   const q = snap.quotaStatus[key];
   if (!q) continue;
   const label = key === 'claude' ? 'Claude Code / Desktop' : key === 'gpt' ? 'OpenAI Codex / GPT' : 'Google Antigravity';
-  console.log(`[${label}] 套餐: ${q.planName} (${q.quotaSourceLabel})`);
-  console.log(
-    `  ├─ 5小时滚动配额: 已用 ${q.fiveHour.usedPercentage}% (剩余 ${q.fiveHour.remainingPercentage}%) | ${q.fiveHour.turns} 轮 | ${fmtTok(q.fiveHour.totalTokens)} tokens | 等价 $${q.fiveHour.costUsd.toFixed(2)} / ~$${q.fiveHourBudgetUsd}`
-  );
-  console.log(
-    `  ├─ 7天滚动配额  : 已用 ${q.sevenDay.usedPercentage}% (剩余 ${q.sevenDay.remainingPercentage}%) | ${q.sevenDay.turns} 轮 | ${fmtTok(q.sevenDay.totalTokens)} tokens | 等价 $${q.sevenDay.costUsd.toFixed(2)} / ~$${q.sevenDayBudgetUsd}${fmtResetTag(q.sevenDay)}`
-  );
+  const planName = !q.planName || q.planName === 'Unknown plan' ? '未检测到套餐' : q.planName;
+  const source = q.planSource === 'manual' ? '手动选择' : '自动检测';
+  console.log(`[${label}] 套餐: ${planName} (${source}${q.quotaSourceLabel ? ` · ${q.quotaSourceLabel}` : ''})`);
+  console.log(`  ├─ 5小时滚动配额: ${formatQuotaWindow(q.fiveHour, q.fiveHourBudgetUsd)}`);
+  console.log(`  ├─ 7天滚动配额  : ${formatQuotaWindow(q.sevenDay, q.sevenDayBudgetUsd)}`);
   if (q.thirdParty) {
     const tp = q.thirdParty;
-    console.log(
-      `  ├─ [第三方 Claude & GPT 5h] : 已用 ${tp.fiveHour.usedPercentage}% (面板剩余 ${tp.fiveHour.nativeRemainingPct}%) | ${tp.fiveHour.turns} 轮 | ${fmtTok(tp.fiveHour.totalTokens)} tokens | 等价 $${tp.fiveHour.costUsd.toFixed(2)} / ~$${tp.fiveHourBudgetUsd}`
-    );
-    console.log(
-      `  ├─ [第三方 Claude & GPT 7d] : 已用 ${tp.sevenDay.usedPercentage}% (面板剩余 ${tp.sevenDay.nativeRemainingPct}%) | ${tp.sevenDay.turns} 轮 | ${fmtTok(tp.sevenDay.totalTokens)} tokens | 等价 $${tp.sevenDay.costUsd.toFixed(2)} / ~$${tp.sevenDayBudgetUsd}${fmtResetTag(tp.sevenDay)}`
-    );
+    console.log(`  ├─ [第三方 Claude & GPT 5h] : ${formatQuotaWindow(tp.fiveHour, tp.fiveHourBudgetUsd, true)}`);
+    console.log(`  ├─ [第三方 Claude & GPT 7d] : ${formatQuotaWindow(tp.sevenDay, tp.sevenDayBudgetUsd, true)}`);
   }
   if (q.externalApi?.sevenDay?.turns > 0) {
     const ext = q.externalApi;
@@ -141,9 +158,11 @@ for (const key of ['claude', 'gpt', 'antigravity']) {
       `  ├─ [Vertex AI / API 已排除出订阅配额] : 7天 ${ext.sevenDay.turns} 轮 ($${ext.sevenDay.costUsd.toFixed(2)}) | 30天 ${ext.thirtyDay.turns} 轮 ($${ext.thirtyDay.costUsd.toFixed(2)})`
     );
   }
-  console.log(
-    `  └─ 30天订阅回本率: ${q.thirtyDay.roiPercentage}% (${q.thirtyDay.roiMultiplier}x) — 已用出 $${q.thirtyDay.costUsd.toFixed(2)} 等价 API 价值 (缓存省 $${q.thirtyDay.cacheSavingsUsd.toFixed(2)})\n`
-  );
+  const month = q.thirtyDay;
+  const roi = knownBudget(q.monthlyPriceUsd) && Number.isFinite(month.roiPercentage) && Number.isFinite(month.roiMultiplier)
+    ? `${quotaPercent(month.roiPercentage)} (${month.roiMultiplier}x)`
+    : '—';
+  console.log(`  └─ 30天订阅回本率: ${roi} — 已用出 $${month.costUsd.toFixed(2)} 等价 API 价值 (缓存省 $${month.cacheSavingsUsd.toFixed(2)})\n`);
 }
 
 console.log(`--- 模型消耗明细 ---`);

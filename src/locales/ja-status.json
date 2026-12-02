@@ -1,4 +1,5 @@
 {
+  "Unknown plan": "プラン未検出",
   "离散 5h/7d 周期测算 · 按 message.id 去重": "5時間・7日周期の推計（message.idで重複排除）",
   "离散 5h/7d 周期测算 · brain/*/transcript.jsonl": "5時間・7日周期の推計（brain/*/transcript.jsonl）",
   "Claude 官方 OAuth 实时直连": "Claude公式OAuthにリアルタイム接続",
