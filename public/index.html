@@ -1546,6 +1546,29 @@
       font-size: 0.72rem;
     }
 
+    #details-dialog th.num { text-align: end; }
+    .th-sort-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 0.22rem;
+      max-inline-size: 100%;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: var(--text-secondary);
+      font: inherit;
+      line-height: inherit;
+      text-align: start;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    th.num .th-sort-btn { justify-content: flex-end; inline-size: 100%; }
+    .th-sort-btn:hover, .th-sort-btn:focus-visible { color: var(--text-primary); }
+    .th-sort-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+    .th-sort-icon { inline-size: 0.72rem; block-size: 0.72rem; flex: none; color: var(--text-muted); }
+    #details-dialog .th-sort-label { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
+
     .truncate-cell {
       max-inline-size: 200px;
       overflow: hidden;
@@ -2290,6 +2313,9 @@
     <symbol id="ui-monitor" viewBox="0 0 24 24"><path d="M4 4h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1ZM8 20h8m-4-4v4"/></symbol>
     <symbol id="ui-history" viewBox="0 0 24 24"><path d="M4 4v5h5M4.6 9A8.4 8.4 0 1 1 5 16m7-8v4l2.5 1.5"/></symbol>
     <symbol id="ui-table" viewBox="0 0 24 24"><path d="M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Zm-1 5h18M9 9v11m6-11v11M3 14.5h18"/></symbol>
+    <symbol id="ui-sort-neutral" viewBox="0 0 12 12"><path d="M3 4.5 6 2l3 2.5M3 7.5 6 10l3-2.5" fill="none" stroke="currentColor" stroke-width="1.3"/></symbol>
+    <symbol id="ui-sort-up" viewBox="0 0 12 12"><path d="m3 7 3-3 3 3" fill="none" stroke="currentColor" stroke-width="1.5"/></symbol>
+    <symbol id="ui-sort-down" viewBox="0 0 12 12"><path d="m3 5 3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5"/></symbol>
     <symbol id="ui-model" viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Zm0 9 8-4.5M12 12 4 7.5M12 12v9"/></symbol>
     <symbol id="ui-folder" viewBox="0 0 24 24"><path d="M3 7V6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z"/></symbol>
     <symbol id="ui-message" viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-5 3v-3a2 2 0 0 1-1-2V6a2 2 0 0 1 2-2Zm3 5h8m-8 4h5"/></symbol>
@@ -2903,14 +2929,14 @@ SOFTWARE.
             <caption>模型 Token 与等价费用明细表</caption>
             <thead>
               <tr>
-                <th>模型名称</th>
-                <th>平台</th>
-                <th class="num">轮次</th>
-                <th class="num">总 Token</th>
-                <th class="num" title="每秒输出 Token 实时均速 (平均 / 峰值)">实时均速</th>
-                <th title="最近输出轮次每秒 Token 速率实时波动趋势">趋势</th>
-                <th class="num" title="Prompt 缓存命中率 (缓存读取 / 总输入池)">命中率</th>
-                <th class="num">等价价值</th>
+                <th data-sort-key="name">模型名称</th>
+                <th data-sort-key="platform">平台</th>
+                <th class="num" data-sort-key="turns">轮次</th>
+                <th class="num" data-sort-key="totalTokens">总 Token</th>
+                <th class="num" title="每秒输出 Token 实时均速 (平均 / 峰值)" data-sort-key="avgTps">实时均速</th>
+                <th>趋势</th>
+                <th class="num" title="Prompt 缓存命中率 (缓存读取 / 总输入池)" data-sort-key="cacheHitRate">命中率</th>
+                <th class="num" data-sort-key="costUsd">等价价值</th>
               </tr>
             </thead>
             <tbody id="models-tbody"></tbody>
@@ -2928,11 +2954,11 @@ SOFTWARE.
             <caption>工作区项目消耗排行榜</caption>
             <thead>
               <tr>
-                <th>项目 / 工作区</th>
-                <th class="num">会话/轮次</th>
-                <th class="num">总 Token</th>
-                <th class="num" title="Prompt 缓存命中率 (缓存读取 / 总输入池)">命中率</th>
-                <th class="num">等价费用</th>
+                <th data-sort-key="workspace">项目 / 工作区</th>
+                <th class="num" title="按轮次排序" data-sort-key="turns">会话/轮次</th>
+                <th class="num" data-sort-key="totalTokens">总 Token</th>
+                <th class="num" title="Prompt 缓存命中率 (缓存读取 / 总输入池)" data-sort-key="cacheHitRate">命中率</th>
+                <th class="num" data-sort-key="costUsd">等价费用</th>
               </tr>
             </thead>
             <tbody id="projects-tbody"></tbody>
@@ -2957,15 +2983,15 @@ SOFTWARE.
             <caption>最近活跃 AI 会话任务列表</caption>
             <thead>
               <tr>
-                <th>时间</th>
-                <th>平台</th>
-                <th>任务标题</th>
-                <th>工作区</th>
-                <th class="num">轮次</th>
-                <th class="num">总 Token</th>
-                <th class="num" title="会话平均每秒输出 Token 速率">速率</th>
-                <th class="num" title="Prompt 缓存命中率 (缓存读取 / 总输入池)">命中率</th>
-                <th class="num">等价费用</th>
+                <th data-sort-key="timestamp">时间</th>
+                <th data-sort-key="surface">平台</th>
+                <th data-sort-key="title">任务标题</th>
+                <th data-sort-key="workspace">工作区</th>
+                <th class="num" data-sort-key="turnsCount">轮次</th>
+                <th class="num" data-sort-key="totalTokens">总 Token</th>
+                <th class="num" title="会话平均每秒输出 Token 速率" data-sort-key="avgTps">速率</th>
+                <th class="num" title="Prompt 缓存命中率 (缓存读取 / 总输入池)" data-sort-key="cacheHitRate">命中率</th>
+                <th class="num" data-sort-key="costUsd">等价费用</th>
               </tr>
             </thead>
             <tbody id="sessions-tbody"></tbody>
@@ -3091,11 +3117,11 @@ SOFTWARE.
                   style="min-inline-size: 140px; max-inline-size: 200px; padding: 0.2rem 0.55rem; font-size: 0.72rem;"
                 />
                 <div class="segmented" id="tc-sort-toggle" role="group" aria-label="表格排序">
-                  <button type="button" data-tc-sort="totalCost" class="active">总消费 ↓</button>
-                  <button type="button" data-tc-sort="avgTask">单价 ↓</button>
-                  <button type="button" data-tc-sort="tasks">样本数 ↓</button>
-                  <button type="button" data-tc-sort="spread">跨度 ↓</button>
-                  <button type="button" data-tc-sort="name">名称</button>
+                  <button type="button" data-sort-table="tier" data-sort-key="totalCost" class="active">总消费 ↓</button>
+                  <button type="button" data-sort-table="tier" data-sort-key="overall">单价 ↓</button>
+                  <button type="button" data-sort-table="tier" data-sort-key="samples">样本数 ↓</button>
+                  <button type="button" data-sort-table="tier" data-sort-key="spread">跨度 ↓</button>
+                  <button type="button" data-sort-table="tier" data-sort-key="baseModel">名称</button>
                 </div>
               </div>
             </div>
@@ -4834,9 +4860,18 @@ SOFTWARE.
     }
 
     function renderCacheHitCell(rate, cacheReadTokens = 0, cacheSavingsUsd = 0) {
-      const pct = Number.isFinite(Number(rate)) ? Number(rate) : 0;
+      const pct = sortableValue(rate);
+      if (pct === null) return '<td class="num"><span style="color:var(--text-secondary);">--</span></td>';
       const title = `缓存命中率: ${pct}% | 缓存读取: ${fmtTokens(cacheReadTokens || 0)}${cacheSavingsUsd > 0 ? ` | 缓存节约: ${fmtUsd(cacheSavingsUsd)}` : ''}`;
       return `<td class="num" title="${title}">${pct}%</td>`;
+    }
+
+    function hasMeasuredTps(row) {
+      const value = row?.avgTps;
+      if (value === null || value === undefined || (typeof value === 'string' && !value.trim())) return false;
+      const avg = Number(value);
+      if (!Number.isFinite(avg) || avg < 0) return false;
+      return avg > 0 || (row?.timedTurns !== null && row?.timedTurns !== undefined && Number.isFinite(Number(row.timedTurns)) && Number(row.timedTurns) > 0);
     }
 
     function displayWorkspace({ projectPath, projectLabel }) {
@@ -4845,7 +4880,145 @@ SOFTWARE.
         : projectLabel;
     }
 
+    // BEGIN DETAILS TABLE SORT COMPARATOR
+    function sortableValue(value, isText = false) {
+      if (value === null || value === undefined) return null;
+      if (typeof value === 'string') {
+        const normalized = value.trim();
+        if (!normalized || /^(?:--|—|null|undefined|nan)$/i.test(normalized)) return null;
+        if (isText) return normalized;
+        const number = Number(normalized.replace(/[,\s]/g, ''));
+        return Number.isFinite(number) ? number : null;
+      }
+      const number = Number(value);
+      if (!Number.isFinite(number)) return null;
+      return number;
+    }
+    function compareDetailRows(a, b, options = {}) {
+      const { key, direction = 'asc', text = false, ties = [] } = options;
+      const compare = (leftValue, rightValue, dir, isText = false) => {
+        const left = sortableValue(leftValue, isText);
+        const right = sortableValue(rightValue, isText);
+        if (left === null || right === null) return left === right ? 0 : left === null ? 1 : -1;
+        const order = isText
+          ? String(left).localeCompare(String(right), undefined, { sensitivity: 'base' })
+          : left - right;
+        return dir === 'desc' ? -order : order;
+      };
+      const primary = compare(a?.[key], b?.[key], direction, text);
+      if (primary) return primary;
+      for (const tie of ties) {
+        const result = compare(a?.[tie.key], b?.[tie.key], tie.direction || 'asc', tie.text);
+        if (result) return result;
+      }
+      return 0;
+    }
+    function sortDetailRows(rows, options = {}) {
+      return rows.slice().sort((a, b) => compareDetailRows(a, b, options));
+    }
+    // END DETAILS TABLE SORT COMPARATOR
+
+    const DETAIL_SORT_KEY = 'details-dialog-table-sort-v1';
+    const SORT_DEFAULTS = { models: ['costUsd', 'desc'], projects: ['costUsd', 'desc'], sessions: ['timestamp', 'desc'], tier: ['totalCost', 'desc'] };
+    const SORT_TEXT_KEYS = new Set(['name', 'platform', 'workspace', 'title', 'surface', 'baseModel']);
+    const SORT_ALLOWED_KEYS = { models: new Set(['name', 'platform', 'turns', 'totalTokens', 'avgTps', 'cacheHitRate', 'costUsd']), projects: new Set(['name', 'workspace', 'turns', 'sessionsCount', 'totalTokens', 'cacheHitRate', 'costUsd']), sessions: new Set(['timestamp', 'platform', 'surface', 'title', 'workspace', 'turnsCount', 'totalTokens', 'avgTps', 'cacheHitRate', 'costUsd']), tier: new Set(['baseModel', 'platform', 'overall', 'spread', 'totalCost', 'samples']) };
+    let detailSorts = {};
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(DETAIL_SORT_KEY) || '{}');
+      if (saved && typeof saved === 'object' && !Array.isArray(saved)) detailSorts = saved;
+    } catch {}
+    for (const [table, [key, direction]] of Object.entries(SORT_DEFAULTS)) {
+      const saved = detailSorts[table];
+      if (!saved || typeof saved !== 'object' || Array.isArray(saved) || !['asc', 'desc'].includes(saved.direction) || typeof saved.key !== 'string' || (!SORT_ALLOWED_KEYS[table].has(saved.key) && !(table === 'tier' && saved.key.startsWith('tier:')))) detailSorts[table] = { key, direction };
+    }
+    function sortButton(table, key, label, title = '') {
+      const translatedTitle = key === 'turns' && table === 'projects' && dashboardLanguage === 'ja' ? 'ターン数で並べ替え' : title;
+      return `<button type="button" class="th-sort-btn"${translatedTitle ? ` title="${translatedTitle}"` : ''}><span class="th-sort-label">${label}</span>${uiIcon('sort-neutral', 'th-sort-icon')}</button>`;
+    }
+    function sortHeader(table, key, label, { num = false, title = '' } = {}) {
+      const turnsTitle = key === 'turns' && table === 'projects' ? (dashboardLanguage === 'ja' ? 'ターン数で並べ替え' : '按轮次排序') : title;
+      return `<th${num ? ' class="num"' : ''} data-sort-table="${table}" data-sort-key="${key}" aria-sort="none">${sortButton(table, key, label, turnsTitle || title)}</th>`;
+    }
+    function upgradeSortHeaders(table) {
+      const headers = document.querySelectorAll(`#${table}-tbody`)[0]?.closest('table')?.querySelectorAll('thead th[data-sort-key]') || [];
+      headers.forEach(th => {
+        if (th.querySelector('.th-sort-btn')) return;
+        const key = th.dataset.sortKey;
+        const label = th.textContent.trim();
+        th.dataset.sortTable = table;
+        th.setAttribute('aria-sort', 'none');
+        th.innerHTML = sortButton(table, key, label, key === 'turns' && table === 'projects' ? (dashboardLanguage === 'ja' ? 'ターン数で並べ替え' : '按轮次排序') : th.title);
+      });
+    }
+    upgradeSortHeaders('models');
+    upgradeSortHeaders('projects');
+    upgradeSortHeaders('sessions');
+    function updateSortIndicators(table, dataset) {
+      const state = currentSort(table, dataset);
+      document.querySelectorAll(`[data-sort-table="${table}"][data-sort-key]`).forEach(element => {
+        if (element.tagName === 'TH') {
+          const active = element.dataset.sortKey === state.key;
+          element.setAttribute('aria-sort', active ? (state.direction === 'asc' ? 'ascending' : 'descending') : 'none');
+          const icon = element.querySelector('.th-sort-icon use');
+          if (icon) icon.setAttribute('href', `#ui-sort-${active ? (state.direction === 'asc' ? 'up' : 'down') : 'neutral'}`);
+        }
+      });
+      if (table === 'tier') {
+        document.querySelectorAll('#tc-sort-toggle button[data-sort-key]').forEach(button => {
+          const active = button.dataset.sortKey === state.key;
+          setPressed(button, active);
+          const label = button.dataset.label || button.textContent.replace(/\s+[↑↓]$/, '');
+          button.dataset.label = label;
+          button.textContent = `${label}${active ? (state.direction === 'asc' ? ' ↑' : ' ↓') : ''}`;
+        });
+      }
+    }
+    function currentSort(table, dataset) {
+      const state = detailSorts[table] || { key: SORT_DEFAULTS[table][0], direction: SORT_DEFAULTS[table][1] };
+      if (table === 'tier' && state.key.startsWith('tier:')) {
+        const available = (dataset || getFilteredTierDataset())?.availableTiers || [];
+        if (!available.some(tier => `tier:${tier.key}` === state.key)) return { key: 'totalCost', direction: 'desc' };
+      }
+      return state;
+    }
+    function compareSortRows(rows, table, getValues, dataset) {
+      const state = currentSort(table, dataset);
+      const decorated = rows.map(row => ({ row, ...getValues(row) }));
+      const key = state.key;
+      const ties = table === 'models'
+        ? [...(key === 'avgTps' ? [{ key: 'peakTps', direction: state.direction }] : []), { key: 'costUsd', direction: 'desc' }, { key: 'name', direction: 'asc', text: true }, { key: '__stable', direction: 'asc', text: true }]
+        : table === 'sessions'
+          ? [{ key: 'timestamp', direction: 'desc' }, { key: '__identity', direction: 'asc', text: true }]
+          : table === 'tier'
+            ? [{ key: '__cost', direction: 'desc' }, { key: '__name', direction: 'asc', text: true }, { key: '__stable', direction: 'asc', text: true }]
+            : [{ key: 'costUsd', direction: 'desc' }, { key: 'workspace', direction: 'asc', text: true }];
+      const options = { key, direction: state.direction, text: SORT_TEXT_KEYS.has(key), ties: ties.filter(tie => tie.key !== key) };
+      return decorated.sort((a, b) => compareDetailRows(a, b, options)).map(item => item.row);
+    }
+    document.addEventListener('click', event => {
+      const control = event.target.closest('[data-sort-table][data-sort-key]');
+      if (!control) return;
+      const { sortTable: table, sortKey: key } = control.dataset;
+      if (!SORT_ALLOWED_KEYS[table] || (!SORT_ALLOWED_KEYS[table].has(key) && !(table === 'tier' && key.startsWith('tier:')))) return;
+      const tierDataset = table === 'tier' && currentSnapshot ? getFilteredTierDataset() : undefined;
+      const previous = currentSort(table, tierDataset);
+      const text = SORT_TEXT_KEYS.has(key);
+      const direction = previous.key === key ? (previous.direction === 'asc' ? 'desc' : 'asc') : (text ? 'asc' : 'desc');
+      detailSorts[table] = { key, direction };
+      try { sessionStorage.setItem(DETAIL_SORT_KEY, JSON.stringify(detailSorts)); } catch {}
+      updateSortIndicators(table, tierDataset);
+      if (table === 'tier') {
+        if (currentSnapshot) renderTierCostTable(tierDataset);
+        const clickedHeader = control.tagName === 'TH';
+        const target = clickedHeader ? document.querySelector(`#tc-table-head th[data-sort-key="${CSS.escape(key)}"] button`)
+          : document.querySelector(`#tc-sort-toggle button[data-sort-key="${CSS.escape(key)}"]`);
+        target?.focus();
+      } else if (currentSnapshot) renderTables();
+    });
+    for (const table of ['models', 'projects', 'sessions', 'tier']) updateSortIndicators(table);
+
     function renderTables() {
+      if (!currentSnapshot) return;
       const todayDate = currentSnapshot.todayStats?.date || '';
       const activeTotals = getSelectedTotals(currentSnapshot.totals);
       const overallHitRate = calcCacheHitRate(activeTotals);
@@ -4859,20 +5032,29 @@ SOFTWARE.
         selectedModelScope === 'today'
           ? currentSnapshot.todayStats?.models || []
           : currentSnapshot.models || [];
-      const models = rawModels.filter(
+      let models = rawModels.filter(
         m => selectedPlatform === 'all' || m.platform === selectedPlatform
       );
+      models = compareSortRows(models, 'models', m => ({
+        name: m.model,
+        platform: m.platform === 'claude' ? 'Claude' : m.platform === 'gpt' ? 'GPT' : 'AGY',
+        turns: m.turns, totalTokens: m.totalTokens,
+        avgTps: hasMeasuredTps(m) ? m.avgTps : null,
+        cacheHitRate: m.cacheHitRate, costUsd: m.costUsd,
+        peakTps: hasMeasuredTps(m) ? m.peakTps : null,
+        __stable: `${m.platform || ''}|${m.key || m.id || m.model || ''}`
+      }));
 
       const modelsTbody = document.getElementById('models-tbody');
       modelsTbody.innerHTML =
         models
           .map(
             m => {
-              const tpsTitle = m.avgTps > 0
+              const tpsTitle = hasMeasuredTps(m)
                 ? `实时均速: ${m.avgTps} tok/s | 峰值: ${m.peakTps} tok/s${m.avgThinkingTps > 0 ? ` | 思考: ${m.avgThinkingTps} tok/s` : ''} (${m.timedTurns || 0}轮测速)`
                 : '暂无有效测速轮次';
-              const tpsCell = m.avgTps > 0
-                ? `<span class="tps-speed-val">${m.avgTps.toFixed(1)}</span><span class="tps-speed-unit">tok/s</span><br/><span class="tps-speed-sub">峰 ${m.peakTps}${m.avgThinkingTps > 0 ? ` · 思 ${m.avgThinkingTps}` : ''}</span>`
+              const tpsCell = hasMeasuredTps(m)
+                ? `<span class="tps-speed-val">${Number(m.avgTps).toFixed(1)}</span><span class="tps-speed-unit">tok/s</span><br/><span class="tps-speed-sub">峰 ${m.peakTps}${m.avgThinkingTps > 0 ? ` · 思 ${m.avgThinkingTps}` : ''}</span>`
                 : `<span style="color:var(--text-secondary);">--</span>`;
               const trendList = Array.isArray(m.tpsTrend) ? m.tpsTrend : [];
               const trendTitle = trendList.length > 0
@@ -4887,24 +5069,28 @@ SOFTWARE.
               ${m.platform === 'claude' ? 'Claude' : m.platform === 'gpt' ? 'GPT' : 'AGY'}
             </span>${m.isExternalApi ? ' <span class="badge badge-api" title="Vertex AI / 独立网关 API（不计入订阅配额）">API</span>' : ''}
           </td>
-          <td class="num">${m.turns.toLocaleString()}</td>
-          <td class="num">${fmtTokens(m.totalTokens)}</td>
+          <td class="num">${sortableValue(m.turns) === null ? '--' : m.turns.toLocaleString()}</td>
+          <td class="num">${sortableValue(m.totalTokens) === null ? '--' : fmtTokens(m.totalTokens)}</td>
           <td class="num" style="line-height: 1.18;" title="${tpsTitle}">${tpsCell}</td>
           <td class="tps-sparkline-cell" title="${trendTitle}">${sparklineHtml}</td>
           ${renderCacheHitCell(m.cacheHitRate, m.cacheReadTokens, m.cacheSavingsUsd)}
-          <td class="num" style="font-weight: 700; line-height: 1.2;" title="占总消费 ${m.sharePct}%">${fmtUsd(m.costUsd)}<br/><span style="color:var(--text-secondary);font-size:0.63rem;font-weight:normal;">${m.sharePct}%</span></td>
+          <td class="num" style="font-weight: 700; line-height: 1.2;" title="占总消费 ${m.sharePct}%">${sortableValue(m.costUsd) === null ? '--' : fmtUsd(m.costUsd)}${sortableValue(m.costUsd) === null ? '' : `<br/><span style="color:var(--text-secondary);font-size:0.63rem;font-weight:normal;">${m.sharePct}%</span>`}</td>
         </tr>
       `;
             }
           )
           .join('') || `<tr><td colspan="8" style="text-align:center;color:var(--text-secondary);padding:1.2rem;">${selectedModelScope === 'today' ? '今日暂无模型调用记录' : '暂无模型记录'}</td></tr>`;
 
-      const projects = (currentSnapshot.projects || []).filter(p => {
+      let projects = (currentSnapshot.projects || []).filter(p => {
         if (selectedPlatform === 'all') return true;
         if (selectedPlatform === 'claude') return p.platforms.some(s => s.includes('Claude'));
         if (selectedPlatform === 'gpt') return p.platforms.some(s => /Codex|GPT|OpenAI/i.test(s));
         return p.platforms.some(s => s.includes('Antigravity'));
       });
+      projects = compareSortRows(projects, 'projects', p => ({
+        workspace: displayWorkspace(p), turns: p.turns, totalTokens: p.totalTokens,
+        cacheHitRate: p.cacheHitRate, costUsd: p.costUsd
+      }));
       document.getElementById('projects-count-label').textContent = `共 ${projects.length} 个项目`;
       const projectsTbody = document.getElementById('projects-tbody');
       projectsTbody.innerHTML =
@@ -4913,17 +5099,17 @@ SOFTWARE.
             p => `
         <tr>
           <td style="font-weight: 700;" class="truncate-cell" title="${p.projectPath || displayWorkspace(p)}">${displayWorkspace(p)}</td>
-          <td class="num">${p.sessionsCount}/${p.turns}</td>
-          <td class="num">${fmtTokens(p.totalTokens)}</td>
+          <td class="num">${sortableValue(p.sessionsCount) === null ? '--' : p.sessionsCount}/${sortableValue(p.turns) === null ? '--' : p.turns}</td>
+          <td class="num">${sortableValue(p.totalTokens) === null ? '--' : fmtTokens(p.totalTokens)}</td>
           ${renderCacheHitCell(p.cacheHitRate, p.cacheReadTokens, p.cacheSavingsUsd)}
-          <td class="num" style="font-weight: 700;">${fmtUsd(p.costUsd)}</td>
+          <td class="num" style="font-weight: 700;">${sortableValue(p.costUsd) === null ? '--' : fmtUsd(p.costUsd)}</td>
         </tr>
       `
           )
           .join('') || `<tr><td colspan="5" style="text-align:center;color:var(--text-secondary);padding:1.2rem;">暂无工作区记录</td></tr>`;
 
       const q = document.getElementById('session-search').value.trim().toLowerCase();
-      const sessions = (currentSnapshot.recentSessions || []).filter(s => {
+      let sessions = (currentSnapshot.recentSessions || []).filter(s => {
         if (selectedPlatform !== 'all' && s.platform !== selectedPlatform) return false;
         if (!q) return true;
         return (
@@ -4933,20 +5119,29 @@ SOFTWARE.
           s.models.some(m => m.toLowerCase().includes(q))
         );
       });
+      sessions = compareSortRows(sessions, 'sessions', s => ({
+        timestamp: Date.parse(s.lastTimestamp),
+        platform: s.surface.replace('Claude ', 'C-').replace('Antigravity ', 'AGY-').replace('Codex Desktop', 'Codex'),
+        surface: s.surface.replace('Claude ', 'C-').replace('Antigravity ', 'AGY-').replace('Codex Desktop', 'Codex'),
+        title: s.title, workspace: displayWorkspace(s), turnsCount: s.turnsCount,
+        totalTokens: s.totalTokens, avgTps: hasMeasuredTps(s) ? s.avgTps : null,
+        cacheHitRate: s.cacheHitRate, costUsd: s.costUsd,
+        __identity: `${s.id || s.sessionId || s.title || ''}|${s.projectPath || ''}|${s.lastTimestamp || ''}`
+      }));
 
       const sessionsTbody = document.getElementById('sessions-tbody');
       sessionsTbody.innerHTML =
         sessions
           .map(s => {
             const isToday = fmtTzYMD(s.lastTimestamp) === todayDate;
-            const sTpsTitle = s.avgTps > 0
+            const sTpsTitle = hasMeasuredTps(s)
               ? `平均输出: ${s.avgTps} tok/s | 峰值: ${s.peakTps} tok/s${s.avgThinkingTps > 0 ? ` | 思考速率: ${s.avgThinkingTps} tok/s` : ''}`
               : '暂无有效测速数据';
-            const sTpsText = s.avgTps > 0 ? `${s.avgTps}<span style="font-size:0.62rem;color:var(--text-secondary);">/s</span>` : '<span style="color:var(--text-secondary);">--</span>';
+            const sTpsText = hasMeasuredTps(s) ? `${s.avgTps}<span style="font-size:0.62rem;color:var(--text-secondary);">/s</span>` : '<span style="color:var(--text-secondary);">--</span>';
             return `
         <tr>
-          <td style="color: var(--text-secondary);" title="${fmtTzFull(s.lastTimestamp)}">
-            ${isToday ? '<span class="badge badge-today" style="margin-inline-end:0.25rem;">今日</span>' : ''}${fmtRelativeTime(s.lastTimestamp)}
+          <td style="color: var(--text-secondary);" title="${Number.isFinite(Date.parse(s.lastTimestamp)) ? fmtTzFull(s.lastTimestamp) : '--'}">
+            ${isToday ? '<span class="badge badge-today" style="margin-inline-end:0.25rem;">今日</span>' : ''}${Number.isFinite(Date.parse(s.lastTimestamp)) ? fmtRelativeTime(s.lastTimestamp) : '--'}
           </td>
           <td>
             <span class="badge ${s.platform === 'claude' ? 'badge-claude' : s.platform === 'gpt' ? 'badge-gpt' : 'badge-agy'}">
@@ -4957,11 +5152,11 @@ SOFTWARE.
             ${s.isSubagent ? '↳ ' : ''}${s.title}
           </td>
           <td class="truncate-cell session-project-cell" style="color: var(--text-secondary);" title="${s.projectPath || displayWorkspace(s)}">${displayWorkspace(s)}</td>
-          <td class="num">${s.turnsCount}</td>
-          <td class="num">${fmtTokens(s.totalTokens)}</td>
+          <td class="num">${sortableValue(s.turnsCount) === null ? '--' : s.turnsCount}</td>
+          <td class="num">${sortableValue(s.totalTokens) === null ? '--' : fmtTokens(s.totalTokens)}</td>
           <td class="num" title="${sTpsTitle}">${sTpsText}</td>
           ${renderCacheHitCell(s.cacheHitRate, s.cacheReadTokens, s.cacheSavingsUsd)}
-          <td class="num" style="font-weight: 700;">${fmtUsd(s.costUsd)}</td>
+          <td class="num" style="font-weight: 700;">${sortableValue(s.costUsd) === null ? '--' : fmtUsd(s.costUsd)}</td>
         </tr>
       `;
           })
@@ -6306,7 +6501,6 @@ SOFTWARE.
     let tcSeriesFilter = 'multi';
     let tcIncludeDefault = false;
     let tcScale = 'linear';
-    let tcSort = 'totalCost';
     let tcSearch = '';
     const tcHiddenModels = new Set();
     let tcPinnedModel = null;
@@ -6351,6 +6545,15 @@ SOFTWARE.
       return tcAgg === 'median'
         ? Number(bucket.medianCostPerTask || 0)
         : Number(bucket.avgCostPerTask || 0);
+    }
+
+    function getSortableMetricValue(bucket) {
+      if (!bucket) return null;
+      const field = tcUnit === 'turn'
+        ? (tcAgg === 'median' ? 'medianCostPerTurn' : 'avgCostPerTurn')
+        : (tcAgg === 'median' ? 'medianCostPerTask' : 'avgCostPerTask');
+      const value = bucket[field];
+      return sortableValue(value);
     }
 
     function getUnitNoun() {
@@ -6925,24 +7128,35 @@ SOFTWARE.
       const tbody = document.getElementById('tc-table-body');
       if (!thead || !tbody || !dataset) return;
 
+      const activeTierControl = document.activeElement?.closest?.('[data-sort-table="tier"][data-sort-key]');
+      const focusedTierSort = activeTierControl ? {
+        key: activeTierControl.dataset.sortKey,
+        header: activeTierControl.tagName === 'TH'
+      } : null;
+      const restoreSortFocus = () => {
+        if (!focusedTierSort) return;
+        const target = focusedTierSort.header
+          ? thead.querySelector(`th[data-sort-key="${CSS.escape(focusedTierSort.key)}"] button`)
+          : document.querySelector(`#tc-sort-toggle button[data-sort-key="${CSS.escape(focusedTierSort.key)}"]`);
+        target?.focus();
+      };
+
       const tiers = dataset.availableTiers || [];
       const colorMap = buildModelColorMap(dataset.models || []);
       const q = tcSearch.trim().toLowerCase();
       let rows = (dataset.models || []).filter(m => !q || m.baseModel.toLowerCase().includes(q) || m.family.toLowerCase().includes(q));
-
-      rows = [...rows].sort((a, b) => {
-        if (tcSort === 'avgTask') return getMetricValue(b.overall) - getMetricValue(a.overall);
-        if (tcSort === 'tasks') {
-          return tcUnit === 'turn'
-            ? b.overall.turnsCount - a.overall.turnsCount
-            : b.overall.tasksCount - a.overall.tasksCount;
-        }
-        if (tcSort === 'spread') {
-          return (computeDynamicSpread(b)?.ratio || 0) - (computeDynamicSpread(a)?.ratio || 0);
-        }
-        if (tcSort === 'name') return a.baseModel.localeCompare(b.baseModel);
-        return b.overall.totalCostUsd - a.overall.totalCostUsd;
-      });
+      rows = compareSortRows(rows, 'tier', m => {
+        const values = {
+          baseModel: m.baseModel,
+          platform: m.platform === 'claude' ? 'Claude' : m.platform === 'gpt' ? 'GPT' : 'AGY',
+          overall: getSortableMetricValue(m.overall), totalCost: m.overall?.totalCostUsd,
+          samples: tcUnit === 'turn' ? m.overall?.turnsCount : m.overall?.tasksCount,
+          spread: computeDynamicSpread(m)?.ratio ?? null,
+          __cost: m.overall?.totalCostUsd, __name: m.baseModel, __stable: `${m.platform || ''}|${m.key || m.id || m.baseModel || ''}`
+        };
+        for (const tier of tiers) values[`tier:${tier.key}`] = getSortableMetricValue(m.tiers?.[tier.key]);
+        return values;
+      }, dataset);
 
       const unitNoun = getUnitNoun();
       document.getElementById('tc-table-summary').textContent =
@@ -6950,16 +7164,20 @@ SOFTWARE.
 
       thead.innerHTML = `
         <tr>
-          <th>模型名称</th>
-          <th>平台</th>
-          <th class="num" title="跨所有档位的综合单价">综合${tcUnit === 'turn' ? '每轮' : tcUnit === 'prompt' ? '每次提问' : '每会话'}</th>
-          ${tiers.map(t => `<th class="num">${displayTierLabel(t)}</th>`).join('')}
-          <th class="num" title="当前口径下最高档位与最低档位成本倍率">档位跨度</th>
+          ${sortHeader('tier', 'baseModel', '模型名称')}
+          ${sortHeader('tier', 'platform', '平台')}
+          ${sortHeader('tier', 'overall', `综合${tcUnit === 'turn' ? '每轮' : tcUnit === 'prompt' ? '每次提问' : '每会话'}`, { num: true, title: '跨所有档位的综合单价' })}
+          ${tiers.map(t => sortHeader('tier', `tier:${t.key}`, displayTierLabel(t), { num: true })).join('')}
+          ${sortHeader('tier', 'spread', '档位跨度', { num: true, title: '当前口径下最高档位与最低档位成本倍率' })}
+          ${sortHeader('tier', 'totalCost', '总消费', { num: true })}
+          ${sortHeader('tier', 'samples', '样本数', { num: true })}
         </tr>
       `;
 
       if (rows.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="${4 + tiers.length}" style="text-align:center;color:var(--text-secondary);padding:1.4rem;">当前筛选下暂无模型档位统计数据</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="${6 + tiers.length}" style="text-align:center;color:var(--text-secondary);padding:1.4rem;">当前筛选下暂无模型档位统计数据</td></tr>`;
+        updateSortIndicators('tier', dataset);
+        restoreSortFocus();
         return;
       }
 
@@ -6969,6 +7187,10 @@ SOFTWARE.
           const rowTierVals = Object.values(m.tiers || {}).map(b => getMetricValue(b));
           const rowMax = Math.max(0.0001, ...rowTierVals);
           const overallVal = getMetricValue(m.overall);
+          const sortableOverallVal = getSortableMetricValue(m.overall);
+          const overallSamples = tcUnit === 'turn' ? m.overall.turnsCount : m.overall.tasksCount;
+          const sortableSamples = sortableValue(overallSamples);
+          const totalCost = sortableValue(m.overall.totalCostUsd) === null ? '--' : fmtUsd(m.overall.totalCostUsd);
           const sp = computeDynamicSpread(m);
 
           const tierCellsHtml = tiers
@@ -6978,6 +7200,7 @@ SOFTWARE.
                 return `<td class="num"><span class="tier-empty-cell">--</span></td>`;
               }
               const val = getMetricValue(b);
+              const sortableVal = getSortableMetricValue(b);
               const pct = Math.max(4, Math.min(100, Math.round((val / rowMax) * 100)));
               const subTxt = tcUnit === 'turn'
                 ? `${b.turnsCount.toLocaleString()}轮 · ${b.tasksCount}提问`
@@ -6985,7 +7208,7 @@ SOFTWARE.
               return `
                 <td class="num tc-cell-tip" data-model-key="${m.key}" data-tier-key="${t.key}">
                   <div class="tier-matrix-cell">
-                    <span class="tier-cell-val">${fmtCostSmart(val)}</span>
+                    <span class="tier-cell-val">${sortableVal === null ? '--' : fmtCostSmart(val)}</span>
                     <span class="tier-cell-sub">${subTxt}</span>
                     <div class="tier-cell-bar">
                       <div class="tier-cell-bar-fill" style="width:${pct}%;background-color:${color};"></div>
@@ -7011,7 +7234,7 @@ SOFTWARE.
               <td>${getPlatformBadgeHtml(m.platform, m.hasExternalApi)}</td>
               <td class="num tc-cell-tip" data-model-key="${m.key}" data-tier-key="__overall__">
                 <div class="tier-matrix-cell">
-                  <span class="tier-cell-val" style="color:var(--today-color);">${fmtCostSmart(overallVal)}</span>
+                  <span class="tier-cell-val" style="color:var(--today-color);">${sortableOverallVal === null ? '--' : fmtCostSmart(overallVal)}</span>
                   <span class="tier-cell-sub">${overallSub}</span>
                 </div>
               </td>
@@ -7019,12 +7242,15 @@ SOFTWARE.
               <td class="num">
                 ${sp ? `<span class="tier-spread-pill" title="${displayTierLabel(sp.lowTier)} ${fmtCostSmart(sp.lowVal)} → ${displayTierLabel(sp.highTier)} ${fmtCostSmart(sp.highVal)}${sp.lowSample ? ' (含小于5轮的小样本)' : ''}">${sp.ratio}x${sp.lowSample ? '*' : ''}</span>` : `<span class="tier-empty-cell">--</span>`}
               </td>
+              <td class="num">${totalCost}</td>
+              <td class="num">${sortableSamples === null ? '--' : overallSamples.toLocaleString()}</td>
             </tr>
           `;
         })
         .join('');
 
       const modelByKey = new Map(rows.map(m => [m.key, m]));
+      updateSortIndicators('tier', dataset);
 
       tbody.querySelectorAll('tr.tier-matrix-row').forEach(tr => {
         const mk = tr.dataset.modelKey;
@@ -7057,6 +7283,7 @@ SOFTWARE.
         td.addEventListener('pointermove', e => updateTooltipPos(e));
         td.addEventListener('pointerleave', () => hideTooltip());
       });
+      restoreSortFocus();
     }
 
     function renderTierCostPage() {
@@ -7116,14 +7343,6 @@ SOFTWARE.
         document.querySelectorAll('#tc-scale-toggle button').forEach(b => setPressed(b, b === btn));
         tcScale = btn.dataset.tcScale;
         renderTierCostChart();
-      });
-    });
-
-    document.querySelectorAll('#tc-sort-toggle button').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('#tc-sort-toggle button').forEach(b => setPressed(b, b === btn));
-        tcSort = btn.dataset.tcSort;
-        renderTierCostTable();
       });
     });
 
