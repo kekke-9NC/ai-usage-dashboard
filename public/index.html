@@ -2419,6 +2419,7 @@ SOFTWARE.
             <div class="options-group">
               <span class="options-label">语言</span>
               <nav class="segmented language-switch" aria-label="言語 / 语言">
+                <a href="/?lang=en" lang="en" hreflang="en">English</a>
                 <a href="/?lang=ja" lang="ja" hreflang="ja">日本語</a>
                 <a href="/?lang=zh" lang="zh-CN" hreflang="zh-CN">中文</a>
               </nav>
@@ -3428,7 +3429,7 @@ SOFTWARE.
 
   <script>
     let currentSnapshot = null;
-    const dashboardLanguage = document.documentElement.lang === 'ja' ? 'ja' : 'zh';
+    const dashboardLanguage = document.documentElement.lang.split('-')[0];
     const dashboardDateLocale = dashboardLanguage === 'ja' ? 'ja-JP' : 'en-US';
     const PROVIDER_ICON_BY_CLASS = Object.freeze({
       'icon-claude': 'provider-claude',
@@ -3464,7 +3465,7 @@ SOFTWARE.
       timezoneLabel.textContent = '集計タイムゾーン';
       layoutLabel.textContent = 'レイアウト';
     }
-    toolbarOptions.querySelector(`.language-switch a[hreflang="${dashboardLanguage === 'ja' ? 'ja' : 'zh-CN'}"]`)
+    toolbarOptions.querySelector(`.language-switch a[hreflang="${document.documentElement.lang}"]`)
       .setAttribute('aria-current', 'page');
     document.addEventListener('pointerdown', event => {
       if (toolbarOptions.open && !toolbarOptions.contains(event.target) && !event.target.closest('dialog')) {
@@ -3498,7 +3499,7 @@ SOFTWARE.
     };
     const timezoneToggle = document.getElementById('timezone-toggle');
     const timezoneButtons = timezoneToggle.querySelectorAll('button[data-tz]');
-    const timezoneStorageKey = dashboardLanguage === 'ja' ? 'ai-usage-timezone-ja' : 'ai-usage-timezone';
+    const timezoneStorageKey = dashboardLanguage === 'zh' ? 'ai-usage-timezone' : `ai-usage-timezone-${dashboardLanguage}`;
     const storedTimezone = localStorage.getItem(timezoneStorageKey);
     let selectedTimezone = Object.hasOwn(timezoneLabels, storedTimezone)
       ? storedTimezone
@@ -3579,6 +3580,12 @@ SOFTWARE.
       if (!iso) return '--';
       const diffMs = Date.now() - Date.parse(iso);
       const mins = Math.floor(diffMs / 60000);
+      if (dashboardLanguage === 'en') {
+        if (mins < 1) return 'Just now';
+        if (mins < 60) return `${mins}m ago`;
+        if (mins < 1440) return `${Math.floor(mins / 60)}h ago`;
+        return `${Math.floor(mins / 1440)}d ago`;
+      }
       if (mins < 1) return '刚刚';
       if (mins < 60) return `${mins}分前`;
       const hrs = Math.floor(mins / 60);
@@ -3976,6 +3983,13 @@ SOFTWARE.
       return inputPool > 0 ? ((t.cacheReadTokens / inputPool) * 100).toFixed(1) : '0.0';
     }
 
+    const fmtTurns = count => dashboardLanguage === 'en'
+      ? `${Number(count || 0).toLocaleString('en-US')} ${count === 1 ? 'turn' : 'turns'}`
+      : `${Number(count || 0).toLocaleString()} 轮`;
+    const fmtSessions = count => dashboardLanguage === 'en'
+      ? `${Number(count || 0).toLocaleString('en-US')} ${count === 1 ? 'session' : 'sessions'}`
+      : `${count} 会话`;
+
     function renderKpisAndToday() {
       const { todayStats, totals } = currentSnapshot;
       const gptToday = todayStats?.gpt || { sessions: 0, turns: 0, totalTokens: 0, costUsd: 0, cacheSavingsUsd: 0, avgTps: 0 };
@@ -3988,30 +4002,30 @@ SOFTWARE.
         }
         document.getElementById('today-date-badge').textContent = todayStats.date.slice(5);
         document.getElementById('today-total-cost').textContent = fmtUsd(todayStats.combined.costUsd);
-        document.getElementById('today-total-turns').textContent = `${todayStats.combined.turns.toLocaleString()} 轮`;
+        document.getElementById('today-total-turns').textContent = fmtTurns(todayStats.combined.turns);
         document.getElementById('today-total-sub').textContent =
           `${fmtTokens(todayStats.combined.totalTokens)} · C ${fmtUsdShort(todayStats.claude.costUsd)} · A ${fmtUsdShort(todayStats.antigravity.costUsd)} · G ${fmtUsdShort(gptToday.costUsd)}`;
 
-        document.getElementById('today-claude-sessions').textContent = `${todayStats.claude.sessions} 会话`;
+        document.getElementById('today-claude-sessions').textContent = fmtSessions(todayStats.claude.sessions);
         document.getElementById('today-claude-cost').textContent = fmtUsd(todayStats.claude.costUsd);
-        document.getElementById('today-claude-turns').textContent = `${todayStats.claude.turns.toLocaleString()} 轮`;
+        document.getElementById('today-claude-turns').textContent = fmtTurns(todayStats.claude.turns);
         const tcSpeed = todayStats.claude.avgTps > 0 ? ` · ${todayStats.claude.avgTps} tok/s` : ` · 省 ${fmtUsdShort(todayStats.claude.cacheSavingsUsd)}`;
         document.getElementById('today-claude-sub').textContent =
           `${fmtTokens(todayStats.claude.totalTokens)}${tcSpeed}`;
 
         const agyT = todayStats.antigravity;
-        document.getElementById('today-agy-sessions').textContent = `${agyT.sessions} 会话`;
+        document.getElementById('today-agy-sessions').textContent = fmtSessions(agyT.sessions);
         document.getElementById('today-agy-cost').textContent = fmtUsd(agyT.costUsd);
-        document.getElementById('today-agy-turns').textContent = `${agyT.turns.toLocaleString()} 轮`;
+        document.getElementById('today-agy-turns').textContent = fmtTurns(agyT.turns);
         const agyExtPart = (agyT.externalApiTurns || 0) > 0
-          ? ` · API ${agyT.externalApiTurns}轮 (${fmtUsdShort(agyT.externalApiCostUsd)})`
+          ? ` · API ${fmtTurns(agyT.externalApiTurns)} (${fmtUsdShort(agyT.externalApiCostUsd)})`
           : '';
         document.getElementById('today-agy-sub').textContent =
-          `Gem ${agyT.geminiTurns}轮 (${fmtUsdShort(agyT.geminiCostUsd)}) · 3P ${agyT.thirdPartyTurns}轮 (${fmtUsdShort(agyT.thirdPartyCostUsd)})${agyExtPart}`;
+          `Gem ${fmtTurns(agyT.geminiTurns)} (${fmtUsdShort(agyT.geminiCostUsd)}) · 3P ${fmtTurns(agyT.thirdPartyTurns)} (${fmtUsdShort(agyT.thirdPartyCostUsd)})${agyExtPart}`;
 
-        document.getElementById('today-gpt-sessions').textContent = `${gptToday.sessions} 会话`;
+        document.getElementById('today-gpt-sessions').textContent = fmtSessions(gptToday.sessions);
         document.getElementById('today-gpt-cost').textContent = fmtUsd(gptToday.costUsd);
-        document.getElementById('today-gpt-turns').textContent = `${gptToday.turns.toLocaleString()} 轮`;
+        document.getElementById('today-gpt-turns').textContent = fmtTurns(gptToday.turns);
         const tgSpeed = gptToday.avgTps > 0 ? ` · ${gptToday.avgTps} tok/s` : ` · 省 ${fmtUsdShort(gptToday.cacheSavingsUsd)}`;
         document.getElementById('today-gpt-sub').textContent =
           `${fmtTokens(gptToday.totalTokens)}${tgSpeed}`;
@@ -4039,14 +4053,14 @@ SOFTWARE.
       document.getElementById('kpi-cache-rate').textContent = `命中 ${hitRate}%`;
       document.getElementById('kpi-cache-savings').textContent = `省 ${fmtUsdShort(t.cacheSavingsUsd)}`;
 
-      document.getElementById('kpi-total-turns').textContent = `${t.turns.toLocaleString()} 轮`;
-      document.getElementById('kpi-total-sessions').textContent = `${t.sessions} 会话`;
+      document.getElementById('kpi-total-turns').textContent = fmtTurns(t.turns);
+      document.getElementById('kpi-total-sessions').textContent = fmtSessions(t.sessions);
       const speedBadge = t.avgTps > 0 ? ` · ${t.avgTps}/s` : '';
       document.querySelector('[data-tip-key="kpi-tokens"]').classList.toggle('is-inactive', !t.totalTokens);
       document.querySelector('[data-tip-key="kpi-cost"]').classList.toggle('is-inactive', !t.costUsd);
       document.querySelector('[data-tip-key="kpi-sessions"]').classList.toggle('is-inactive', !t.turns);
       document.getElementById('kpi-sessions-split').textContent =
-        `C ${totals.claude.sessions} · A ${totals.antigravity.sessions} · G ${gptTotals.sessions} 会话${speedBadge}`;
+        `C ${totals.claude.sessions} · A ${totals.antigravity.sessions} · G ${fmtSessions(gptTotals.sessions)}${speedBadge}`;
       document.querySelectorAll('.kpi-strip .kpi-sub').forEach(value => {
         value.title = value.textContent;
       });
@@ -4066,7 +4080,7 @@ SOFTWARE.
         bar.replaceChildren();
       }
       document.getElementById(`${id}-detail`).textContent = unavailable ? '' :
-        `${window.turns}轮 · ${fmtTokens(window.totalTokens)} · ${quotaCost(window.costUsd, budget, true)}`;
+        `${fmtTurns(window.turns)} · ${fmtTokens(window.totalTokens)} · ${quotaCost(window.costUsd, budget, true)}`;
       const resetAt = quotaResetAt(window);
       const resetTag = document.getElementById(resetId);
       resetTag.hidden = !resetAt && !usageKnown;
@@ -4091,7 +4105,7 @@ SOFTWARE.
 
           const month = plan.thirtyDay;
           document.getElementById(`${id}-30d-inline`).textContent =
-            `30d: ${fmtUsdShort(month.costUsd)} (${month.turns.toLocaleString()}轮 · ${fmtTokens(month.totalTokens)})`;
+            `30d: ${fmtUsdShort(month.costUsd)} (${fmtTurns(month.turns)} · ${fmtTokens(month.totalTokens)})`;
           const hasRoi = knownBudget(plan.monthlyPriceUsd) && Number.isFinite(month.roiMultiplier);
           const roi = document.getElementById(`${id}-roi-badge`);
           roi.textContent = hasRoi ? `回本 ${fmtRoi(month.roiMultiplier)}x` : 'ROI —';
@@ -4099,7 +4113,7 @@ SOFTWARE.
         } else {
           const week = quota.sevenDay;
           document.getElementById('tp-30d-inline').textContent =
-            `7D: ${fmtUsdShort(week.costUsd)} (${week.turns.toLocaleString()}轮 · ${fmtTokens(week.totalTokens)})`;
+            `7D: ${fmtUsdShort(week.costUsd)} (${fmtTurns(week.turns)} · ${fmtTokens(week.totalTokens)})`;
         }
 
         renderQuotaMeter(`${id}-5h`, `${id}-5h-reset`, quota.fiveHour, quota.fiveHourBudgetUsd, tone);
@@ -4888,6 +4902,7 @@ SOFTWARE.
     }
 
     function displayWorkspace({ projectPath, projectLabel }) {
+      if (dashboardLanguage === 'en' && !projectPath && projectLabel === '\u672a\u6307\u5b9a\u5de5\u4f5c\u533a (Global)') return 'Global';
       return dashboardLanguage === 'ja' && !projectPath && projectLabel === '未指定工作区 (Global)'
         ? 'ワークスペース未指定'
         : projectLabel;
@@ -5587,18 +5602,23 @@ SOFTWARE.
         .join('');
     }
 
-    const weeklyWeekdayFormatter = new Intl.DateTimeFormat('ja-JP', { weekday: 'short', timeZone: 'UTC' });
+    const weeklyWeekdayFormatter = new Intl.DateTimeFormat(dashboardDateLocale, { weekday: 'short', timeZone: 'UTC' });
 
     function displayWeeklyWeekday(day) {
-      return dashboardLanguage === 'ja'
+      return dashboardLanguage !== 'zh'
         ? weeklyWeekdayFormatter.format(new Date(`${day.date}T00:00:00Z`))
         : day.weekday;
     }
 
     function displayCycleSliceNote(note, mode) {
-      if (dashboardLanguage !== 'ja' || !note) return note;
+      if (dashboardLanguage === 'zh' || !note) return note;
       const time = note.match(/\d{2}:\d{2}/)?.[0];
       if (!time) return note;
+      if (dashboardLanguage === 'en') {
+        if (note.startsWith('\u81f3 ')) return `Reset at ${time}`;
+        const reason = mode === 'in_cycle' ? 'Mid-cycle reset' : mode === 'recalculate' ? 'Recalculated' : 'Usage';
+        return `${reason} from ${time}`;
+      }
       if (note.startsWith('至 ')) return `${time} リセット`;
       const prefix = mode === 'in_cycle' ? '週内リセット後、' : mode === 'recalculate' ? '再計算後、' : '';
       return `${prefix}${time}から集計`;
@@ -6577,6 +6597,7 @@ SOFTWARE.
     }
 
     function getMetricLabel() {
+      if (dashboardLanguage === 'en') return `${tcAgg === 'median' ? 'Median' : 'Average'} cost per ${tcUnit}`;
       const unitTxt = tcUnit === 'turn' ? '每轮' : tcUnit === 'prompt' ? '每次提问' : '每会话';
       const aggTxt = tcAgg === 'median' ? '中位数' : '均价';
       return `${unitTxt}${aggTxt}`;
@@ -6719,10 +6740,10 @@ SOFTWARE.
       document.getElementById('tc-kpi-top-label').textContent =
         tcUnit === 'turn' ? '单轮成本最高模型' : tcUnit === 'prompt' ? '单次提问最高模型' : '单会话成本最高模型';
       const metricLabel = getMetricLabel();
-      setIconText(document.getElementById('tc-chart-title'), 'trend', dashboardLanguage === 'ja'
+      setIconText(document.getElementById('tc-chart-title'), 'trend', dashboardLanguage === 'en' ? `${metricLabel} by tier` : dashboardLanguage === 'ja'
         ? `ティア別コストの比較（${metricLabel}）`
         : `各模型不同等级${metricLabel}变化曲线`);
-      setIconText(document.getElementById('tc-table-title'), 'table', dashboardLanguage === 'ja'
+      setIconText(document.getElementById('tc-table-title'), 'table', dashboardLanguage === 'en' ? `${metricLabel} by model and tier` : dashboardLanguage === 'ja'
         ? `ティア別コスト明細（${metricLabel}）`
         : `每个模型各档位${metricLabel}明细表`);
 

@@ -12,7 +12,8 @@ final class WidgetStateTests: XCTestCase {
         XCTAssertEqual(preferences.layer, .desktop)
         XCTAssertFalse(preferences.isExpanded)
         XCTAssertEqual(preferences.appearance, .system)
-        XCTAssertEqual(preferences.language, .ja)
+        XCTAssertEqual(preferences.language, .en)
+        XCTAssertNil(fixture.defaults.string(forKey: "widget.language"))
         XCTAssertEqual(preferences.opacity, 0.9)
         XCTAssertTrue(preferences.allSpaces)
         XCTAssertNil(fixture.defaults.object(forKey: "widget.allSpaces"))
@@ -21,7 +22,11 @@ final class WidgetStateTests: XCTestCase {
         preferences.layer = .floating
         preferences.isExpanded = true
         preferences.appearance = .dark
+        preferences.language = .ja
+        XCTAssertEqual(fixture.defaults.string(forKey: "widget.language"), "ja")
+        XCTAssertEqual(WidgetPreferences(defaults: fixture.defaults).language, .ja)
         preferences.language = .zh
+        XCTAssertEqual(fixture.defaults.string(forKey: "widget.language"), "zh")
         preferences.opacity = 0.7
         preferences.allSpaces = true
         preferences.position = CGPoint(x: -24, y: 680)
@@ -95,9 +100,7 @@ final class WidgetStateTests: XCTestCase {
 
     func testPanelFitsChangedDisplayAndKeepsTopWhenResizing() {
         XCTAssertEqual(PanelGeometry.width(expanded: false), 304)
-        XCTAssertEqual(PanelGeometry.height(expanded: false), 404)
         XCTAssertEqual(PanelGeometry.width(expanded: true), 340)
-        XCTAssertEqual(PanelGeometry.height(expanded: true), 857)
 
         let main = CGRect(x: 0, y: 0, width: 900, height: 650)
         let second = CGRect(x: -700, y: 200, width: 700, height: 400)
@@ -119,6 +122,34 @@ final class WidgetStateTests: XCTestCase {
         XCTAssertEqual(expanded.width, 340)
         XCTAssertEqual(compact.minX, expanded.minX)
         XCTAssertEqual(compact.maxY, expanded.maxY)
+    }
+
+    func testPanelHeightUsesMeasuredContentForCompactAndExpandedViews() throws {
+        XCTAssertNil(PanelGeometry.fittedHeight(for: 0))
+        XCTAssertNil(PanelGeometry.fittedHeight(for: .infinity))
+        XCTAssertNil(PanelGeometry.fittedHeight(for: .nan))
+
+        let compactContentHeight = try XCTUnwrap(PanelGeometry.fittedHeight(for: 231.25))
+        let expandedContentHeight = try XCTUnwrap(PanelGeometry.fittedHeight(for: 524.01))
+        XCTAssertEqual(compactContentHeight, 232)
+        XCTAssertEqual(expandedContentHeight, 525)
+        XCTAssertNotEqual(compactContentHeight, 404)
+        XCTAssertNotEqual(expandedContentHeight, 857)
+
+        let visibleFrame = CGRect(x: 0, y: 0, width: 900, height: 700)
+        let top = CGPoint(x: 30, y: 620)
+        let compact = PanelGeometry.frame(
+            at: top,
+            size: CGSize(width: PanelGeometry.width(expanded: false), height: compactContentHeight),
+            visibleFrame: visibleFrame
+        )
+        let expanded = PanelGeometry.frame(
+            at: top,
+            size: CGSize(width: PanelGeometry.width(expanded: true), height: expandedContentHeight),
+            visibleFrame: visibleFrame
+        )
+        XCTAssertEqual(compact.height, compactContentHeight)
+        XCTAssertEqual(expanded.height, expandedContentHeight)
     }
 
     @MainActor
@@ -168,8 +199,8 @@ final class WidgetStateTests: XCTestCase {
         let requests = await client.requests
         let syncLanguages = await client.syncLanguages
 
-        XCTAssertEqual(requests, [.init(language: .ja, force: false), .init(language: .ja, force: false)])
-        XCTAssertEqual(syncLanguages, [.ja])
+        XCTAssertEqual(requests, [.init(language: .en, force: false), .init(language: .en, force: false)])
+        XCTAssertEqual(syncLanguages, [.en])
         XCTAssertEqual(model.syncNotice, .confirmed(1))
     }
 
@@ -186,15 +217,15 @@ final class WidgetStateTests: XCTestCase {
         model.setVisible(true)
         try await waitFor { model.activity == nil && model.connection == .online }
         model.sync()
-        try await waitFor { await client.syncLanguages == [.ja] }
+        try await waitFor { await client.syncLanguages == [.en] }
         model.setLanguage(.zh)
         await client.releaseSync()
         try await waitFor { model.activity == nil && model.connection == .online }
 
         let requests = await client.requests
         let syncLanguages = await client.syncLanguages
-        XCTAssertEqual(requests.map(\.language), [.ja, .zh])
-        XCTAssertEqual(syncLanguages, [.ja])
+        XCTAssertEqual(requests.map(\.language), [.en, .zh])
+        XCTAssertEqual(syncLanguages, [.en])
         XCTAssertEqual(model.language, .zh)
     }
 

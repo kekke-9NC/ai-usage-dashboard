@@ -13,6 +13,9 @@ import { localizeApiPayload, localizeDashboardHtml, resolveLanguage, translateJa
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const htmlPath = path.join(root, 'public/index.html');
 const html = fs.readFileSync(htmlPath, 'utf8');
+const enStatusTranslations = JSON.parse(fs.readFileSync(path.join(root, 'src/locales/en-status.json'), 'utf8'));
+const enUiTranslations = JSON.parse(fs.readFileSync(path.join(root, 'src/locales/en-ui.json'), 'utf8'));
+const jaUiTranslations = JSON.parse(fs.readFileSync(path.join(root, 'src/locales/ja-ui.json'), 'utf8'));
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-dashboard-ja-test-'));
 const fixture = path.join(temp, 'checkout');
 let child;
@@ -30,26 +33,39 @@ after(async () => {
   fs.rmSync(temp, { recursive: true, force: true });
 });
 
-test('Node entrypoints and both localized inline scripts parse', () => {
+test('Node entrypoints and localized inline scripts parse', () => {
   for (const rel of ['src/server.mjs', 'src/japanese.mjs', 'src/cli.mjs']) {
     const result = spawnSyncNodeCheck(path.join(root, rel));
     assert.equal(result.status, 0, result.stderr);
   }
-  for (const source of [html, localizeDashboardHtml(html, 'ja')]) {
+  for (const source of [html, localizeDashboardHtml(html, 'en'), localizeDashboardHtml(html, 'ja')]) {
     const scripts = [...source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)];
     assert.ok(scripts.length > 0);
     scripts.forEach((match, index) => new vm.Script(match[1], { filename: `inline-${index}.js` }));
   }
 });
 
-test('language negotiation defaults to Chinese and honors explicit query selection', () => {
+test('language selection defaults to English regardless of Accept-Language and honors explicit selection', () => {
   const req = (url, accept = '') => ({ url, headers: { host: 'localhost', 'accept-language': accept } });
-  assert.equal(resolveLanguage(req('/')), 'zh');
-  assert.equal(resolveLanguage(req('/', 'en-US,en;q=0.9')), 'zh');
-  assert.equal(resolveLanguage(req('/', 'en-US,en;q=0.9,ja;q=0.8')), 'ja');
-  assert.equal(resolveLanguage(req('/', 'zh-CN;q=0.6,ja-JP;q=0.9')), 'ja');
+  assert.equal(resolveLanguage(req('/')), 'en');
+  assert.equal(resolveLanguage(req('/', 'en-US,en;q=0.9')), 'en');
+  assert.equal(resolveLanguage(req('/', 'ja-JP,ja;q=0.9')), 'en');
+  assert.equal(resolveLanguage(req('/', 'zh-CN;q=0.9,ja-JP;q=0.6')), 'en');
+  assert.equal(resolveLanguage(req('/?lang=en', 'ja-JP')), 'en');
   assert.equal(resolveLanguage(req('/?lang=ja', 'zh-CN')), 'ja');
   assert.equal(resolveLanguage(req('/?lang=zh', 'ja')), 'zh');
+});
+
+test('English UI dictionary covers the Japanese UI source catalog', () => {
+  const missing = Object.keys(jaUiTranslations).filter(key => !Object.hasOwn(enUiTranslations, key));
+  assert.deepEqual(missing, [], `English UI translations missing source keys: ${missing.join(', ')}`);
+
+  for (const [source, translation] of Object.entries(enUiTranslations)) {
+    assert.equal(typeof translation, 'string', `${source} has a string translation`);
+    assert.notEqual(translation.trim(), '', `${source} has a non-empty translation`);
+    assert.doesNotMatch(translation, /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u,
+      `${source} is rendered in English`);
+  }
 });
 
 test('provider headings use accessible inline SVG marks in quota and today cards', () => {
@@ -160,6 +176,34 @@ test('Japanese dashboard translates mixed-language captions and input labels', (
     '<input title="モデル名で絞り込む" placeholder="モデル名で絞り込み" data-placeholder="筛选模型名称...">');
 });
 
+test('English dashboard translates captions and input labels and retains the language switcher', () => {
+  const english = localizeDashboardHtml(html, 'en');
+  const activityLabel = enUiTranslations['年度用量活跃度 (Activity Calendar)'];
+  const languageLabel = enUiTranslations['言語 / 语言'];
+  assert.ok(activityLabel);
+  assert.ok(languageLabel);
+  assert.ok(english.includes(activityLabel));
+  assert.ok(english.includes(`aria-label="${languageLabel}"`));
+  assert.match(english, /id="session-search"[^>]+placeholder="[^"]+"/);
+  assert.match(english, /id="tc-model-search"[^>]+placeholder="[^"]+"/);
+  assert.doesNotMatch(english, /id="tc-model-search"[^>]+placeholder="筛选模型名称"/);
+
+  const source = '<input title="筛选模型名称..." placeholder="筛选模型名称..." data-placeholder="筛选模型名称...">';
+  const translated = enUiTranslations['筛选模型名称...'];
+  assert.equal(localizeDashboardHtml(source, 'en'),
+    `<input title="${translated}" placeholder="${translated}" data-placeholder="筛选模型名称...">`);
+
+  const switcherStart = english.indexOf('<nav class="segmented language-switch"');
+  const switcherEnd = english.indexOf('</nav>', switcherStart);
+  assert.ok(switcherStart >= 0 && switcherEnd > switcherStart, 'language switcher exists');
+  const switcher = english.slice(switcherStart, switcherEnd);
+  assert.match(switcher, /href="\/?\?lang=en" lang="en" hreflang="en">English<\/a>/);
+  assert.match(switcher, /href="\/?\?lang=ja" lang="ja" hreflang="ja">日本語<\/a>/);
+  assert.match(switcher, /href="\/?\?lang=zh" lang="zh-CN" hreflang="zh-CN">中文<\/a>/);
+  assert.match(english, /language-switch a\[hreflang="\$\{document\.documentElement\.lang\}"\]/);
+  assert.match(english, /setAttribute\('aria-current', 'page'\)/);
+});
+
 test('Japanese translation preserves machine and user data while localizing presentation strings', () => {
   const payload = {
     ok: true,
@@ -185,6 +229,78 @@ test('Japanese translation preserves machine and user data while localizing pres
   assert.equal(localized.accountName, payload.accountName);
   assert.equal(localizeApiPayload(payload, 'zh'), payload);
   assert.equal(translateJapaneseStatus('Missing platform'), 'プラットフォームを指定してください');
+});
+
+test('English API localization translates status fields and preserves user data', () => {
+  const sourceLabels = {
+    quotaSourceLabel: '离散 5h/7d 周期测算 · 按 message.id 去重',
+    resetSourceLabel: '离散 5h/7d 周期测算 · brain/*/transcript.jsonl',
+    reason: '未找到 ~/.codex/auth.json'
+  };
+  for (const source of Object.values(sourceLabels)) {
+    assert.equal(typeof enStatusTranslations[source], 'string', `English status translation exists for ${source}`);
+    assert.notEqual(enStatusTranslations[source], source, `${source} is localized`);
+    assert.doesNotMatch(enStatusTranslations[source], /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u);
+  }
+
+  const payload = {
+    quotaStatus: {
+      claude: {
+        planName: 'Unknown plan',
+        quotaSourceLabel: sourceLabels.quotaSourceLabel,
+        reason: sourceLabels.reason,
+        used: 12.5,
+        id: 'claude-5h',
+        customLabel: '用户填写的标签'
+      }
+    },
+    quotaResets: [{
+      resetSourceLabel: sourceLabels.resetSourceLabel,
+      mode: 'in_cycle',
+      resetAt: '2030-01-01T00:00:00Z',
+      note: '用户输入的原文',
+      title: 'Custom account',
+      source: 'manual'
+    }],
+    settings: { theme: 'voxel', preferredLanguage: 'en', note: 'keep me' },
+    accountName: '原样のアカウント'
+  };
+  const original = structuredClone(payload);
+  const localized = localizeApiPayload(payload, 'en');
+  assert.notEqual(localized, payload);
+  assert.equal(localized.quotaStatus.claude.planName, enStatusTranslations['Unknown plan']);
+  assert.equal(localized.quotaStatus.claude.planName, 'No plan detected');
+  assert.equal(localized.quotaStatus.claude.quotaSourceLabel, enStatusTranslations[sourceLabels.quotaSourceLabel]);
+  assert.equal(localized.quotaStatus.claude.reason, enStatusTranslations[sourceLabels.reason]);
+  assert.equal(localized.quotaResets[0].resetSourceLabel, enStatusTranslations[sourceLabels.resetSourceLabel]);
+  assert.deepEqual({
+    ...localized.quotaStatus.claude,
+    planName: payload.quotaStatus.claude.planName,
+    quotaSourceLabel: payload.quotaStatus.claude.quotaSourceLabel,
+    reason: payload.quotaStatus.claude.reason
+  }, payload.quotaStatus.claude);
+  assert.equal(localized.quotaResets[0].note, payload.quotaResets[0].note);
+  assert.equal(localized.quotaResets[0].title, payload.quotaResets[0].title);
+  assert.deepEqual(localized.settings, payload.settings);
+  assert.equal(localized.accountName, payload.accountName);
+  assert.deepEqual(payload, original);
+  assert.equal(localizeApiPayload(payload, 'zh'), payload);
+});
+
+test('English localizes automatic resets and keeps template identifiers intact', () => {
+  const note = '5H 窗口官方回血重置 (75% → 10%)';
+  const payload = {
+    quotaResets: [{ source: 'auto', note }, { source: 'manual', note }],
+    plansCatalog: { gpt: { plus: { name: 'ChatGPT Plus ($20/月)' } } },
+    tierCostStats: { tiers: [{ label: '默认', tierLabel: '默认', key: 'default' }] }
+  };
+  const translated = localizeApiPayload(payload, 'en');
+  assert.match(translated.quotaResets[0].note, /reset .*75% → 10%/);
+  assert.equal(translated.quotaResets[1].note, note);
+  assert.equal(translated.plansCatalog.gpt.plus.name, 'ChatGPT Plus ($20/month)');
+  assert.deepEqual(translated.tierCostStats.tiers[0], { label: 'Default', tierLabel: 'Default', key: 'default' });
+  const script = '<script>const t = `${date}T00:00:00Z #id${i} ${width}px`;</script>';
+  assert.equal(localizeDashboardHtml(script, 'en'), script);
 });
 
 test('Japanese reset history translates collector notes and preserves custom notes', () => {
@@ -255,6 +371,20 @@ test('HTTP responses select localized HTML and Japanese dynamic error messages',
   assert.ok(baseUrl, `temporary server did not start: ${serverOutput}`);
 
   const request = (url, init = {}) => fetch(url, { ...init, signal: AbortSignal.timeout(10000) });
+  const defaultEnglish = await request(`${baseUrl}/`, { headers: { 'Accept-Language': 'ja-JP,ja;q=0.9' } });
+  const defaultEnglishHtml = await defaultEnglish.text();
+  assert.equal(defaultEnglish.status, 200);
+  assert.equal(defaultEnglish.headers.get('content-language'), 'en');
+  assert.match(defaultEnglish.headers.get('vary') || '', /Accept-Language/i);
+  assert.match(defaultEnglishHtml, /<html lang="en">/);
+  assert.ok(defaultEnglishHtml.includes(enUiTranslations['年度用量活跃度 (Activity Calendar)']));
+
+  const en = await request(`${baseUrl}/?lang=en`, { headers: { 'Accept-Language': 'ja-JP' } });
+  const enHtml = await en.text();
+  assert.equal(en.headers.get('content-language'), 'en');
+  assert.match(enHtml, /<html lang="en">/);
+  assert.ok(enHtml.includes('href="/?lang=en" lang="en" hreflang="en"'));
+
   const ja = await request(`${baseUrl}/?lang=ja`);
   const jaHtml = await ja.text();
   assert.equal(ja.status, 200);
@@ -281,9 +411,9 @@ test('HTTP responses select localized HTML and Japanese dynamic error messages',
   assert.match(zhHtml, /data-tz="Asia\/Shanghai" class="active" aria-pressed="true"/);
   assert.doesNotMatch(zhHtml, /AI利用状況/);
 
-  const negotiated = await request(`${baseUrl}/`, { headers: { 'Accept-Language': 'ja-JP,ja;q=0.9' } });
-  assert.equal(negotiated.headers.get('content-language'), 'ja');
-  assert.match(negotiated.headers.get('vary') || '', /Accept-Language/i);
+  const explicitJa = await request(`${baseUrl}/?lang=ja`, { headers: { 'Accept-Language': 'en-US' } });
+  assert.equal(explicitJa.headers.get('content-language'), 'ja');
+  assert.match(explicitJa.headers.get('vary') || '', /Accept-Language/i);
 
   const apiError = await request(`${baseUrl}/api/live-quota?lang=ja`, {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({})
@@ -312,6 +442,18 @@ test('HTTP responses select localized HTML and Japanese dynamic error messages',
   assert.equal(typeof snapshot.totals.combined.costUsd, 'number');
   assert.ok(Array.isArray(snapshot.recentSessions));
   assert.equal(snapshot.timezone, 'Asia/Shanghai');
+
+  const englishSnapshotResponse = await request(`${baseUrl}/api/snapshot?lang=en&days=1`);
+  const englishSnapshot = await englishSnapshotResponse.json();
+  assert.equal(englishSnapshotResponse.status, 200);
+  assert.equal(englishSnapshotResponse.headers.get('content-language'), 'en');
+  assert.match(englishSnapshotResponse.headers.get('vary') || '', /Accept-Language/i);
+  assert.equal(englishSnapshot.quotaStatus.antigravity.quotaSourceLabel,
+    enStatusTranslations['离散 5h/7d 周期测算 · brain/*/transcript.jsonl']);
+  assert.equal(englishSnapshot.quotaStatus.gpt.quotaSourceLabel,
+    enStatusTranslations['离散 5h/7d 周期测算 · Codex 本地日志']);
+  assert.equal(englishSnapshot.quotaStatus.claude.quotaSourceLabel,
+    enStatusTranslations['离散 5h/7d 周期测算 · 按 message.id 去重']);
 
   await t.test('snapshots group the same turns into the requested local dates and hours', async () => {
     const readSnapshot = async (tz, days = 'all', lang = 'zh') => {

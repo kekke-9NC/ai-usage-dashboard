@@ -31,11 +31,9 @@ struct WidgetView: View {
                         providerSection(provider).padding(.vertical, expanded ? 12 : 5)
                         Divider()
                     }
-                    Spacer(minLength: 0)
                     status.padding(.top, expanded ? 12 : 8)
                 }
                 .padding(expanded ? 16 : 10)
-                .frame(minHeight: PanelGeometry.height(expanded: expanded), alignment: .topLeading)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background {
                     GeometryReader { geometry in
@@ -59,25 +57,25 @@ struct WidgetView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 6) {
-                Text(language.text("今日の合計トークン", "今日总 Token"))
+                Text(language.text("Total Tokens Today", "今日の合計トークン", "今日总 Token"))
                     .font(.system(size: expanded ? 13 : 12, weight: .medium))
                     .foregroundStyle(.secondary)
                 Spacer()
                 iconButton(
                     "arrow.clockwise",
-                    title: language.text("今すぐ更新", "立即刷新"),
+                    title: language.text("Refresh Now", "今すぐ更新", "立即刷新"),
                     id: "widget.refresh",
                     action: { model.refresh() }
                 )
                 iconButton(
                     expanded ? "chevron.up" : "chevron.down",
                     title: expanded
-                        ? language.text("詳細を閉じる", "收起详情")
-                        : language.text("詳細を表示", "显示详情"),
+                        ? language.text("Collapse Details", "詳細を閉じる", "收起详情")
+                        : language.text("Show Details", "詳細を表示", "显示详情"),
                     id: "widget.disclosure",
                     action: model.toggleExpanded
                 )
-                PanelMenuButton(menu: menu, title: language.text("ウィジェットメニュー", "小组件菜单"))
+                PanelMenuButton(menu: menu, title: language.text("Widget Menu", "ウィジェットメニュー", "小组件菜单"))
                     .frame(width: 24, height: 22)
                     .background(.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 6))
             }
@@ -147,7 +145,7 @@ struct WidgetView: View {
                     .accessibilityIdentifier(prefix)
                 Spacer(minLength: 4)
                 HStack(spacing: 4) {
-                    Text(language.text("今日", "今日"))
+                    Text(language.text("Today", "今日", "今日"))
                         .font(.system(size: expanded ? 11 : 10, weight: .medium))
                         .foregroundStyle(.secondary)
                     Text(WidgetFormat.tokens(usage.totalTokens))
@@ -157,21 +155,21 @@ struct WidgetView: View {
                         .accessibilityIdentifier("\(prefix).todayTokens")
                 }
             }
-            Text(usage.topModel.map { language.text("最多: \($0)", "最多: \($0)") }
-                ?? language.text("利用モデルなし", "无模型使用"))
+            Text(usage.topModel.map { language.text("Top: \($0)", "最多: \($0)", "最多: \($0)") }
+                ?? language.text("No model activity", "利用モデルなし", "无模型使用"))
                 .font(.system(size: expanded ? 11 : 10, weight: .medium))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .accessibilityIdentifier("\(prefix).topModel")
             if expanded {
-                Text(quota?.displayPlan ?? language.text("プラン未検出", "未检测到套餐"))
+                Text(quota?.displayPlan ?? language.text("Plan not detected", "プラン未検出", "未检测到套餐"))
                     .font(.system(size: 12, weight: .medium))
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("\(prefix).plan")
                 if let monthlyPrice = quota?.monthlyPriceUsd {
                     let price = WidgetFormat.dollars(monthlyPrice)
-                    Text("\(price) / 月")
+                    Text("\(price) / \(language.text("month", "月", "月"))")
                         .font(.system(size: 11, design: .monospaced))
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -184,18 +182,18 @@ struct WidgetView: View {
             if expanded {
                 HStack(alignment: .top, spacing: 10) {
                     detail(
-                        label: language.text("今日", "今日"),
+                        label: language.text("Today", "今日", "今日"),
                         value: WidgetFormat.dollars(today?.costUsd),
                         note: WidgetFormat.turns(today?.turns, in: language)
                     )
                     detail(
-                        label: language.text("30日利用価値", "30日用量价值"),
+                        label: language.text("30-Day Value", "30日利用価値", "30日用量价值"),
                         value: WidgetFormat.dollars(quota?.thirtyDay?.costUsd),
-                        note: "ROI \(WidgetFormat.percent(quota?.thirtyDay?.percent))"
+                        note: "ROI \(WidgetFormat.percent(quota?.thirtyDay?.percent, in: language))"
                     )
                 }
                 let syncTime = WidgetFormat.date(quota?.lastSync, in: language, includeDay: true)
-                Text(language.text("公式枠の最終同期 \(syncTime)", "官方额度最后同步 \(syncTime)"))
+                Text(language.text("Official quota last synced \(syncTime)", "公式枠の最終同期 \(syncTime)", "官方额度最后同步 \(syncTime)"))
                     .font(.system(size: 12, design: .monospaced))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -211,8 +209,8 @@ struct WidgetView: View {
         let tint = level.color(in: colorScheme)
         let noOfficialWindow = window?.hasNoOfficialWindow == true
         let amount = noOfficialWindow
-            ? language.text("公式枠なし", "无官方额度")
-            : WidgetFormat.percent(remaining)
+            ? language.text("No official quota", "公式枠なし", "无官方额度")
+            : WidgetFormat.percent(remaining, in: language)
         let countdown = WidgetFormat.countdown(window: window, now: model.now, in: language)
 
         return VStack(alignment: .leading, spacing: 4) {
@@ -227,7 +225,7 @@ struct WidgetView: View {
                     .foregroundStyle(tint)
                     .lineLimit(1)
                     .accessibilityLabel(remaining == 0
-                        ? language.text("\(amount)、残量なし", "\(amount)，额度已用尽")
+                        ? language.text("\(amount), exhausted", "\(amount)、残量なし", "\(amount)，额度已用尽")
                         : level.accessibilityLabel(for: amount, in: language))
             }
             GeometryReader { geometry in
@@ -249,7 +247,7 @@ struct WidgetView: View {
             }
             if expanded {
                 let value = WidgetFormat.dollars(noOfficialWindow ? nil : window?.costUsd)
-                Text(language.text("利用価値 \(value)", "用量价值 \(value)"))
+                Text(language.text("Usage value \(value)", "利用価値 \(value)", "用量价值 \(value)"))
                     .font(.system(size: 11, design: .monospaced))
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -287,17 +285,17 @@ struct WidgetView: View {
             .frame(minHeight: 14)
             if model.activity == nil && (model.connection == .offline || model.connection == .invalidResponse) {
                 HStack(spacing: 6) {
-                    Button(language.text("再試行", "重试")) { model.refresh() }
+                    Button(language.text("Retry", "再試行", "重试")) { model.refresh() }
                         .accessibilityIdentifier("widget.retry")
                     if model.connection == .offline && model.canStartServer {
-                        Button(language.text("サーバーを起動", "启动服务器"), action: model.requestServerStart)
+                        Button(language.text("Start Server", "サーバーを起動", "启动服务器"), action: model.requestServerStart)
                             .accessibilityIdentifier("widget.startServer")
                     }
                 }
                 .controlSize(.small)
                 if model.showSetupHint || !model.canStartServer {
                     let command = model.canStartServer ? "./scripts/macos-ctl.sh start" : "PORT=\(model.endpoint.port) npm start"
-                    Text(language.text("リポジトリで \(command) を実行", "在项目目录运行 \(command)"))
+                    Text(language.text("Run \(command) in the project directory", "リポジトリで \(command) を実行", "在项目目录运行 \(command)"))
                         .font(.system(size: 10))
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -315,24 +313,24 @@ struct WidgetView: View {
 
     private var statusTitle: String {
         switch model.activity {
-        case .syncing: return language.text("公式枠を同期中…", "正在同步官方额度…")
-        case .startingServer: return language.text("サーバーを起動中…", "正在启动服务器…")
+        case .syncing: return language.text("Syncing official quotas…", "公式枠を同期中…", "正在同步官方额度…")
+        case .startingServer: return language.text("Starting server…", "サーバーを起動中…", "正在启动服务器…")
         default: break
         }
         switch model.connection {
         case .waiting:
-            return language.text("接続中…", "正在连接…")
+            return language.text("Connecting…", "接続中…", "正在连接…")
         case .online:
             let time = WidgetFormat.date(model.snapshot?.generatedDate, in: language, includeDay: expanded)
-            return language.text("最終更新 \(time)", "最后更新 \(time)")
+            return language.text("Last updated \(time)", "最終更新 \(time)", "最后更新 \(time)")
         case .offline:
             return model.snapshot == nil
-                ? language.text("ダッシュボードに接続できません", "无法连接仪表盘")
-                : language.text("オフライン · 前回のデータ", "离线 · 上次获取的数据")
+                ? language.text("Cannot connect to the dashboard", "ダッシュボードに接続できません", "无法连接仪表盘")
+                : language.text("Offline · showing last data", "オフライン · 前回のデータ", "离线 · 上次获取的数据")
         case .invalidResponse:
             return model.snapshot == nil
-                ? language.text("データを取得できません", "无法读取数据")
-                : language.text("更新できません · 前回のデータ", "刷新失败 · 上次获取的数据")
+                ? language.text("Cannot load data", "データを取得できません", "无法读取数据")
+                : language.text("Refresh failed · showing last data", "更新できません · 前回のデータ", "刷新失败 · 上次获取的数据")
         }
     }
 
@@ -348,11 +346,13 @@ struct WidgetView: View {
     private func syncTitle(_ notice: WidgetState.SyncNotice) -> String {
         switch notice {
         case .confirmed(0):
-            language.text("公式枠を確認できませんでした", "未能确认官方额度")
+            language.text("Could not confirm any official quotas", "公式枠を確認できませんでした", "未能确认官方额度")
         case let .confirmed(count):
-            language.text("公式枠の同期を確認 \(count)", "已确认官方额度同步 \(count)")
+            count == 1
+                ? language.text("Confirmed 1 official quota", "公式枠の同期を確認 \(count)", "已确认官方额度同步 \(count)")
+                : language.text("Confirmed \(count) official quotas", "公式枠の同期を確認 \(count)", "已确认官方额度同步 \(count)")
         case .unconfirmed:
-            language.text("公式同期の結果を確認できませんでした", "未能确认官方同步结果")
+            language.text("Could not confirm the sync result", "公式同期の結果を確認できませんでした", "未能确认官方同步结果")
         }
     }
 }
@@ -469,8 +469,8 @@ private extension QuotaLevel {
 
     func accessibilityLabel(for amount: String, in language: WidgetLanguage) -> String {
         switch self {
-        case .critical: language.text("\(amount)、残りわずか", "\(amount)，剩余极少")
-        case .caution: language.text("\(amount)、残量少なめ", "\(amount)，剩余较少")
+        case .critical: language.text("\(amount), critically low", "\(amount)、残りわずか", "\(amount)，剩余极少")
+        case .caution: language.text("\(amount), low", "\(amount)、残量少なめ", "\(amount)，剩余较少")
         case .normal, .unknown: amount
         }
     }
@@ -487,20 +487,25 @@ enum WidgetFormat {
         return value.formatted(.currency(code: "USD").locale(Locale(identifier: "en_US")))
     }
 
-    static func percent(_ value: Double?) -> String {
+    static func percent(_ value: Double?, in language: WidgetLanguage = .en) -> String {
         guard let value, value.isFinite else { return "—" }
-        return value.formatted(.number.precision(.fractionLength(0...1))) + "%"
+        return value.formatted(.number.locale(Locale(identifier: language.localeID)).precision(.fractionLength(0...1))) + "%"
     }
 
     static func turns(_ value: Int?, in language: WidgetLanguage) -> String {
-        let amount = value.map { $0.formatted() } ?? "—"
-        return language.text("\(amount) 回", "\(amount) 轮")
+        guard let value else { return "—" }
+        let amount = value.formatted(.number.locale(Locale(identifier: language.localeID)))
+        return language.text(
+            "\(amount) \(value == 1 ? "turn" : "turns")",
+            "\(amount) 回",
+            "\(amount) 轮"
+        )
     }
 
     static func date(_ date: Date?, in language: WidgetLanguage, includeDay: Bool) -> String {
         guard let date else { return "—" }
         let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: language.text("ja_JP", "zh_CN"))
+        formatter.locale = Locale(identifier: language.localeID)
         formatter.timeZone = TimeZone(identifier: language.timeZoneID)
         formatter.dateStyle = includeDay ? .short : .none
         formatter.timeStyle = .short
@@ -510,20 +515,36 @@ enum WidgetFormat {
     static func countdown(window: QuotaWindow?, now: Date, in language: WidgetLanguage) -> String {
         guard let reset = window?.resetDate else { return "—" }
         let seconds = reset.timeIntervalSince(now)
-        guard seconds > 0 else { return language.text("リセット時刻を経過", "已到重置时间") }
+        guard seconds > 0 else { return language.text("Reset time has passed", "リセット時刻を経過", "已到重置时间") }
         let minutes = Int(min(seconds / 60, Double(Int32.max)))
         let remaining: String
         if minutes >= 1_440 {
-            remaining = language.text("\(minutes / 1_440)日 \(minutes / 60 % 24)時間", "\(minutes / 1_440)天 \(minutes / 60 % 24)小时")
+            let days = minutes / 1_440
+            let hours = minutes / 60 % 24
+            remaining = language.text(
+                "\(days) \(days == 1 ? "day" : "days") \(hours) \(hours == 1 ? "hour" : "hours")",
+                "\(days)日 \(hours)時間",
+                "\(days)天 \(hours)小时"
+            )
         } else if minutes >= 60 {
-            remaining = language.text("\(minutes / 60)時間 \(minutes % 60)分", "\(minutes / 60)小时 \(minutes % 60)分")
+            let hours = minutes / 60
+            let remainder = minutes % 60
+            remaining = language.text(
+                "\(hours) \(hours == 1 ? "hour" : "hours") \(remainder) \(remainder == 1 ? "minute" : "minutes")",
+                "\(hours)時間 \(remainder)分",
+                "\(hours)小时 \(remainder)分"
+            )
         } else if minutes > 0 {
-            remaining = language.text("\(minutes)分", "\(minutes)分钟")
+            remaining = language.text(
+                "\(minutes) \(minutes == 1 ? "minute" : "minutes")",
+                "\(minutes)分",
+                "\(minutes)分钟"
+            )
         } else {
-            remaining = language.text("1分未満", "不到1分钟")
+            remaining = language.text("Less than 1 minute", "1分未満", "不到1分钟")
         }
         return window?.resetSource == "estimated"
-            ? language.text("約 \(remaining)", "约 \(remaining)")
+            ? language.text("About \(remaining)", "約 \(remaining)", "约 \(remaining)")
             : remaining
     }
 }

@@ -118,12 +118,16 @@ function openBrowser(url) {
   }
 }
 
-function sendJson(res, status, data, language = 'zh') {
+function contentLanguage(language) {
+  return language === 'ja' ? 'ja' : language === 'zh' ? 'zh-CN' : 'en';
+}
+
+function sendJson(res, status, data, language = 'en') {
   const body = JSON.stringify(localizeApiPayload(data, language));
   res.writeHead(status, {
     Vary: 'Accept-Language',
     'Content-Type': 'application/json; charset=utf-8',
-    'Content-Language': language === 'ja' ? 'ja' : 'zh-CN',
+    'Content-Language': contentLanguage(language),
     'Cache-Control': 'no-store'
   });
   res.end(body);
@@ -167,7 +171,7 @@ async function isExistingDashboard(port) {
 }
 
 const server = http.createServer(async (req, res) => {
-  let language = 'zh';
+  let language = 'en';
   try {
     if (process.platform === 'darwin' && !isLocalRequest(req, server.address().port)) {
       return sendJson(res, 403, { error: 'Local request required' });
@@ -259,7 +263,7 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
       const htmlPath = path.join(PUBLIC_DIR, 'index.html');
-      let content = fs.readFileSync(htmlPath, 'utf8').replace('<html lang="zh-CN">', `<html lang="${language === 'ja' ? 'ja' : 'zh-CN'}">`);
+      let content = fs.readFileSync(htmlPath, 'utf8').replace(/<html lang="(?:zh-CN|zh|ja|en)">/, `<html lang="${contentLanguage(language)}">`);
       if (process.platform === 'darwin') {
         content = content
           .replace('title="启动或呼出 Windows 桌面置顶实时监控悬浮球"', 'title="打开 macOS 桌面组件"')
@@ -270,7 +274,7 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, {
         Vary: 'Accept-Language',
         'Content-Type': 'text/html; charset=utf-8',
-        'Content-Language': language === 'ja' ? 'ja' : 'zh-CN',
+        'Content-Language': contentLanguage(language),
         'Cache-Control': 'no-cache'
       });
       return res.end(content);
