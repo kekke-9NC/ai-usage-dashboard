@@ -660,5 +660,7 @@
   "52 周 · 365 天": "52 weeks · 365 days",
   "模型 Token 与等价费用明细表": "Tokens and API cost by model",
   "Token": "Tokens",
-  "日本标准时间 UTC+9": "JST UTC+9"
+  "日本标准时间 UTC+9": "JST UTC+9",
+  "5 小时滚动窗口 (5H)": "5-hour rolling window (5H)",
+  "7 天周度周期 (7D)": "7-day cycle (7D)"
 }

@@ -185,6 +185,8 @@ test('English dashboard translates captions and input labels and retains the lan
   assert.ok(english.includes(activityLabel));
   assert.match(english, /5-hour rolling quota/i);
   assert.match(english, /7-day rolling quota/i);
+  assert.ok(english.includes('5-hour rolling window (5H)'));
+  assert.ok(english.includes('7-day cycle (7D)'));
   assert.doesNotMatch(english, /5Hourly|7Daily|API equivalent API/i);
   assert.match(english, /id="chart-metric-toggle"[^>]+aria-label="Daily metrics"/);
   assert.match(english, /data-tz="Asia\/Tokyo" class="active" aria-pressed="true"/);
