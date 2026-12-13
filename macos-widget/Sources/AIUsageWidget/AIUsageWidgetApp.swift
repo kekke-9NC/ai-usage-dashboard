@@ -174,44 +174,46 @@ private final class WidgetAppDelegate: NSObject, NSApplicationDelegate, NSMenuDe
 
         menu.removeAllItems()
         menu.addItem(item(
-            visible ? language.text("隠す", "隐藏") : language.text("表示", "显示"),
+            visible ? language.text("Hide", "隠す", "隐藏") : language.text("Show", "表示", "显示"),
             #selector(toggleVisibility), id: "visibility"
         ))
-        addSubmenu(language.text("配置", "位置"), id: "layer", items: WidgetLayer.allCases.map { layer in
+        addSubmenu(language.text("Position", "配置", "位置"), id: "layer", items: WidgetLayer.allCases.map { layer in
             item(layer.title(in: language), #selector(selectLayer(_:)), id: "layer.\(layer.rawValue)",
                  value: layer.rawValue, checked: preferences.layer == layer)
         })
         menu.addItem(item(
-            preferences.isExpanded ? language.text("詳細を閉じる", "收起详情") : language.text("詳細を表示", "显示详情"),
+            preferences.isExpanded
+                ? language.text("Collapse Details", "詳細を閉じる", "收起详情")
+                : language.text("Show Details", "詳細を表示", "显示详情"),
             #selector(toggleDetails), id: "details"
         ))
         menu.addItem(item(
-            language.text("すべての操作スペースに表示", "在所有空间显示"),
+            language.text("Show on All Spaces", "すべての操作スペースに表示", "在所有空间显示"),
             #selector(toggleAllSpaces), id: "allSpaces", checked: preferences.allSpaces
         ))
         menu.addItem(.separator())
-        addSubmenu(language.text("外観", "外观"), id: "appearance", items: WidgetAppearance.allCases.map { appearance in
+        addSubmenu(language.text("Appearance", "外観", "外观"), id: "appearance", items: WidgetAppearance.allCases.map { appearance in
             item(appearance.title(in: language), #selector(selectAppearance(_:)), id: "appearance.\(appearance.rawValue)",
                  value: appearance.rawValue, checked: preferences.appearance == appearance)
         })
-        addSubmenu(language.text("不透明度", "不透明度"), id: "opacity", items: stride(from: 50, through: 100, by: 10).map { percent in
+        addSubmenu(language.text("Opacity", "不透明度", "不透明度"), id: "opacity", items: stride(from: 50, through: 100, by: 10).map { percent in
             item("\(percent)%", #selector(selectOpacity(_:)), id: "opacity.\(percent)",
                  value: percent, checked: Int((preferences.opacity * 100).rounded()) == percent)
         })
-        addSubmenu(language.text("言語", "语言"), id: "language", items: WidgetLanguage.allCases.map { language in
+        addSubmenu(language.text("Language", "言語", "语言"), id: "language", items: WidgetLanguage.allCases.map { language in
             item(language.name, #selector(selectLanguage(_:)), id: "language.\(language.rawValue)",
                  value: language.rawValue, checked: preferences.language == language)
         })
         menu.addItem(.separator())
-        menu.addItem(item(language.text("今すぐ更新", "立即刷新"), #selector(refresh), id: "refresh", enabled: model.activity == nil))
+        menu.addItem(item(language.text("Refresh Now", "今すぐ更新", "立即刷新"), #selector(refresh), id: "refresh", enabled: model.activity == nil))
         menu.addItem(item(
-            language.text("公式枠を同期", "同步官方额度"), #selector(sync), id: "sync",
+            language.text("Sync Official Quotas", "公式枠を同期", "同步官方额度"), #selector(sync), id: "sync",
             enabled: model.activity != .syncing && model.activity != .startingServer
         ))
-        menu.addItem(item(language.text("Webダッシュボードを開く", "打开网页仪表盘"), #selector(openDashboard), id: "web"))
-        menu.addItem(item(language.text("ログイン項目への追加方法", "如何添加为登录项"), #selector(showLoginHelp), id: "login"))
+        menu.addItem(item(language.text("Open Web Dashboard", "Webダッシュボードを開く", "打开网页仪表盘"), #selector(openDashboard), id: "web"))
+        menu.addItem(item(language.text("How to Add to Login Items", "ログイン項目への追加方法", "如何添加为登录项"), #selector(showLoginHelp), id: "login"))
         menu.addItem(.separator())
-        menu.addItem(item(language.text("終了", "退出"), #selector(quit), id: "quit"))
+        menu.addItem(item(language.text("Quit", "終了", "退出"), #selector(quit), id: "quit"))
     }
 
     private func item(
@@ -290,12 +292,13 @@ private final class WidgetAppDelegate: NSObject, NSApplicationDelegate, NSMenuDe
 
     @objc private func showLoginHelp() {
         let alert = NSAlert()
-        alert.messageText = language.text("ログイン項目への追加方法", "如何添加为登录项")
+        alert.messageText = language.text("How to Add to Login Items", "ログイン項目への追加方法", "如何添加为登录项")
         alert.informativeText = language.text(
+            "Open Login Items under General in System Settings, click +, and add AI Usage Widget.app.",
             "システム設定の「一般」から「ログイン項目」を開き、＋を押して AI Usage Widget.app を追加します。",
             "在系统设置的「通用」中打开「登录项」，点击「+」并添加 AI Usage Widget.app。"
         )
-        alert.addButton(withTitle: language.text("閉じる", "关闭"))
+        alert.addButton(withTitle: language.text("Close", "閉じる", "关闭"))
         alert.window.level = .floating
         alert.runModal()
     }

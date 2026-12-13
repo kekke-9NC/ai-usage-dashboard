@@ -6,8 +6,8 @@ enum WidgetLayer: String, CaseIterable {
 
     func title(in language: WidgetLanguage) -> String {
         switch self {
-        case .desktop: language.text("デスクトップ", "桌面")
-        case .floating: language.text("常に手前", "始终置顶")
+        case .desktop: language.text("Desktop", "デスクトップ", "桌面")
+        case .floating: language.text("Floating", "常に手前", "始终置顶")
         }
     }
 }
@@ -17,9 +17,9 @@ enum WidgetAppearance: String, CaseIterable {
 
     func title(in language: WidgetLanguage) -> String {
         switch self {
-        case .system: language.text("システム設定に合わせる", "跟随系统")
-        case .light: language.text("ライト", "浅色")
-        case .dark: language.text("ダーク", "深色")
+        case .system: language.text("Follow System", "システム設定に合わせる", "跟随系统")
+        case .light: language.text("Light", "ライト", "浅色")
+        case .dark: language.text("Dark", "ダーク", "深色")
         }
     }
 }
@@ -54,7 +54,7 @@ struct WidgetPreferences {
         let savedOpacity = defaults.object(forKey: "widget.opacity") as? Double ?? 0.9
         opacity = savedOpacity.isFinite ? min(1, max(0.5, savedOpacity)) : 0.9
         appearance = defaults.string(forKey: "widget.appearance").flatMap(WidgetAppearance.init(rawValue:)) ?? .system
-        language = defaults.string(forKey: "widget.language").flatMap(WidgetLanguage.init(rawValue:)) ?? .ja
+        language = defaults.string(forKey: "widget.language").flatMap(WidgetLanguage.init(rawValue:)) ?? .en
         allSpaces = defaults.object(forKey: "widget.allSpaces") as? Bool ?? true
     }
 }

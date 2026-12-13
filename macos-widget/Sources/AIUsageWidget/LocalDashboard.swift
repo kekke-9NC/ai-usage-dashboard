@@ -1,13 +1,18 @@
 import Foundation
 
 enum WidgetLanguage: String, CaseIterable {
-    case ja, zh
+    case en, ja, zh
 
-    var name: String { text("日本語", "简体中文") }
-    var timeZoneID: String { text("Asia/Tokyo", "Asia/Shanghai") }
+    var name: String { text("English", "日本語", "简体中文") }
+    var timeZoneID: String { text("Asia/Tokyo", "Asia/Tokyo", "Asia/Shanghai") }
+    var localeID: String { text("en_US", "ja_JP", "zh_CN") }
 
-    func text(_ japanese: String, _ chinese: String) -> String {
-        self == .ja ? japanese : chinese
+    func text(_ english: String, _ japanese: String, _ chinese: String) -> String {
+        switch self {
+        case .en: english
+        case .ja: japanese
+        case .zh: chinese
+        }
     }
 }
 
@@ -157,9 +162,17 @@ struct ProviderQuota: Decodable {
     private func usablePlanName(_ candidate: String?) -> String? {
         guard let candidate else { return nil }
         let name = candidate.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        switch name.lowercased() {
+        let key = name.lowercased()
+            .replacingOccurrences(of: "-", with: " ")
+            .replacingOccurrences(of: "_", with: " ")
+            .split(whereSeparator: \.isWhitespace)
+            .joined(separator: " ")
+        switch key {
         case "", "unknown", "unknown plan", "none", "null", "undefined", "unspecified",
-             "not set", "not-set", "not_set", "プラン未検出", "未知套餐", "未检测到套餐": return nil
+             "not set", "no plan", "no plan detected", "plan not detected", "no plan found", "plan not found",
+             "no subscription plan detected", "plan detection unavailable", "not detected",
+             "プラン未検出", "未検出のプラン", "プランが検出されません", "プランが見つかりません",
+             "未知套餐", "未检测到套餐", "未识别套餐", "没有检测到套餐", "未找到套餐", "未知计划": return nil
         default: return name
         }
     }

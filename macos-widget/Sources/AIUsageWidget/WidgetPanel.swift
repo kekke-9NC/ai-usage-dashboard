@@ -2,9 +2,12 @@ import AppKit
 import SwiftUI
 
 enum PanelGeometry {
-    // 857 pt was measured from the previous three-section layout in the synced fixture.
-    static func height(expanded: Bool) -> CGFloat { expanded ? 857 : 404 }
     static func width(expanded: Bool) -> CGFloat { expanded ? 340 : 304 }
+
+    static func fittedHeight(for measuredHeight: CGFloat) -> CGFloat? {
+        guard measuredHeight.isFinite, measuredHeight > 0 else { return nil }
+        return ceil(measuredHeight)
+    }
 
     static func screenIndex(for position: CGPoint, screenFrames: [CGRect]) -> Int? {
         // The saved point is the panel's top left; pick the screen just inside it.
@@ -53,7 +56,8 @@ final class WidgetPanelController {
     init(model: WidgetState, menu: NSMenu) {
         self.model = model
         let expanded = model.preferences.isExpanded
-        contentHeight = PanelGeometry.height(expanded: expanded)
+        // The panel is resized as soon as SwiftUI reports the content's fitted height.
+        contentHeight = expanded ? 760 : 320
         desiredPosition = model.preferences.position
         panel = WidgetPanel(
             contentRect: CGRect(x: 0, y: 0, width: PanelGeometry.width(expanded: expanded), height: contentHeight),
@@ -139,10 +143,8 @@ final class WidgetPanelController {
     }
 
     private func reportHeight(_ measuredHeight: CGFloat) {
-        guard measuredHeight.isFinite, measuredHeight > 0 else { return }
-        let targetHeight = PanelGeometry.height(expanded: model.preferences.isExpanded)
-        guard targetHeight != contentHeight else { return }
-        contentHeight = targetHeight
+        guard let fittedHeight = PanelGeometry.fittedHeight(for: measuredHeight) else { return }
+        contentHeight = fittedHeight
         DispatchQueue.main.async { [weak self] in
             self?.positionPanel()
         }

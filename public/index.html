@@ -2419,6 +2419,7 @@ SOFTWARE.
             <div class="options-group">
               <span class="options-label">语言</span>
               <nav class="segmented language-switch" aria-label="言語 / 语言">
+                <a href="/?lang=en" lang="en" hreflang="en">English</a>
                 <a href="/?lang=ja" lang="ja" hreflang="ja">日本語</a>
                 <a href="/?lang=zh" lang="zh-CN" hreflang="zh-CN">中文</a>
               </nav>
@@ -3428,7 +3429,7 @@ SOFTWARE.
 
   <script>
     let currentSnapshot = null;
-    const dashboardLanguage = document.documentElement.lang === 'ja' ? 'ja' : 'zh';
+    const dashboardLanguage = document.documentElement.lang.split('-')[0];
     const dashboardDateLocale = dashboardLanguage === 'ja' ? 'ja-JP' : 'en-US';
     const PROVIDER_ICON_BY_CLASS = Object.freeze({
       'icon-claude': 'provider-claude',
@@ -3464,7 +3465,7 @@ SOFTWARE.
       timezoneLabel.textContent = '集計タイムゾーン';
       layoutLabel.textContent = 'レイアウト';
     }
-    toolbarOptions.querySelector(`.language-switch a[hreflang="${dashboardLanguage === 'ja' ? 'ja' : 'zh-CN'}"]`)
+    toolbarOptions.querySelector(`.language-switch a[hreflang="${document.documentElement.lang}"]`)
       .setAttribute('aria-current', 'page');
     document.addEventListener('pointerdown', event => {
       if (toolbarOptions.open && !toolbarOptions.contains(event.target) && !event.target.closest('dialog')) {
@@ -3498,7 +3499,7 @@ SOFTWARE.
     };
     const timezoneToggle = document.getElementById('timezone-toggle');
     const timezoneButtons = timezoneToggle.querySelectorAll('button[data-tz]');
-    const timezoneStorageKey = dashboardLanguage === 'ja' ? 'ai-usage-timezone-ja' : 'ai-usage-timezone';
+    const timezoneStorageKey = dashboardLanguage === 'zh' ? 'ai-usage-timezone' : `ai-usage-timezone-${dashboardLanguage}`;
     const storedTimezone = localStorage.getItem(timezoneStorageKey);
     let selectedTimezone = Object.hasOwn(timezoneLabels, storedTimezone)
       ? storedTimezone
@@ -3579,6 +3580,12 @@ SOFTWARE.
       if (!iso) return '--';
       const diffMs = Date.now() - Date.parse(iso);
       const mins = Math.floor(diffMs / 60000);
+      if (dashboardLanguage === 'en') {
+        if (mins < 1) return 'Just now';
+        if (mins < 60) return `${mins}m ago`;
+        if (mins < 1440) return `${Math.floor(mins / 60)}h ago`;
+        return `${Math.floor(mins / 1440)}d ago`;
+      }
       if (mins < 1) return '刚刚';
       if (mins < 60) return `${mins}分前`;
       const hrs = Math.floor(mins / 60);
@@ -3976,6 +3983,13 @@ SOFTWARE.
       return inputPool > 0 ? ((t.cacheReadTokens / inputPool) * 100).toFixed(1) : '0.0';
     }
 
+    const fmtTurns = count => dashboardLanguage === 'en'
+      ? `${Number(count || 0).toLocaleString('en-US')} ${count === 1 ? 'turn' : 'turns'}`
+      : `${Number(count || 0).toLocaleString()} 轮`;
+    const fmtSessions = count => dashboardLanguage === 'en'
+      ? `${Number(count || 0).toLocaleString('en-US')} ${count === 1 ? 'session' : 'sessions'}`
+      : `${count} 会话`;
+
     function renderKpisAndToday() {
       const { todayStats, totals } = currentSnapshot;
       const gptToday = todayStats?.gpt || { sessions: 0, turns: 0, totalTokens: 0, costUsd: 0, cacheSavingsUsd: 0, avgTps: 0 };
@@ -3988,30 +4002,30 @@ SOFTWARE.
         }
         document.getElementById('today-date-badge').textContent = todayStats.date.slice(5);
         document.getElementById('today-total-cost').textContent = fmtUsd(todayStats.combined.costUsd);
-        document.getElementById('today-total-turns').textContent = `${todayStats.combined.turns.toLocaleString()} 轮`;
+        document.getElementById('today-total-turns').textContent = fmtTurns(todayStats.combined.turns);
         document.getElementById('today-total-sub').textContent =
           `${fmtTokens(todayStats.combined.totalTokens)} · C ${fmtUsdShort(todayStats.claude.costUsd)} · A ${fmtUsdShort(todayStats.antigravity.costUsd)} · G ${fmtUsdShort(gptToday.costUsd)}`;
 
-        document.getElementById('today-claude-sessions').textContent = `${todayStats.claude.sessions} 会话`;
+        document.getElementById('today-claude-sessions').textContent = fmtSessions(todayStats.claude.sessions);
         document.getElementById('today-claude-cost').textContent = fmtUsd(todayStats.claude.costUsd);
-        document.getElementById('today-claude-turns').textContent = `${todayStats.claude.turns.toLocaleString()} 轮`;
+        document.getElementById('today-claude-turns').textContent = fmtTurns(todayStats.claude.turns);
         const tcSpeed = todayStats.claude.avgTps > 0 ? ` · ${todayStats.claude.avgTps} tok/s` : ` · 省 ${fmtUsdShort(todayStats.claude.cacheSavingsUsd)}`;
         document.getElementById('today-claude-sub').textContent =
           `${fmtTokens(todayStats.claude.totalTokens)}${tcSpeed}`;
 
         const agyT = todayStats.antigravity;
-        document.getElementById('today-agy-sessions').textContent = `${agyT.sessions} 会话`;
+        document.getElementById('today-agy-sessions').textContent = fmtSessions(agyT.sessions);
         document.getElementById('today-agy-cost').textContent = fmtUsd(agyT.costUsd);
-        document.getElementById('today-agy-turns').textContent = `${agyT.turns.toLocaleString()} 轮`;
+        document.getElementById('today-agy-turns').textContent = fmtTurns(agyT.turns);
         const agyExtPart = (agyT.externalApiTurns || 0) > 0
-          ? ` · API ${agyT.externalApiTurns}轮 (${fmtUsdShort(agyT.externalApiCostUsd)})`
+          ? ` · API ${fmtTurns(agyT.externalApiTurns)} (${fmtUsdShort(agyT.externalApiCostUsd)})`
           : '';
         document.getElementById('today-agy-sub').textContent =
-          `Gem ${agyT.geminiTurns}轮 (${fmtUsdShort(agyT.geminiCostUsd)}) · 3P ${agyT.thirdPartyTurns}轮 (${fmtUsdShort(agyT.thirdPartyCostUsd)})${agyExtPart}`;
+          `Gem ${fmtTurns(agyT.geminiTurns)} (${fmtUsdShort(agyT.geminiCostUsd)}) · 3P ${fmtTurns(agyT.thirdPartyTurns)} (${fmtUsdShort(agyT.thirdPartyCostUsd)})${agyExtPart}`;
 
-        document.getElementById('today-gpt-sessions').textContent = `${gptToday.sessions} 会话`;
+        document.getElementById('today-gpt-sessions').textContent = fmtSessions(gptToday.sessions);
         document.getElementById('today-gpt-cost').textContent = fmtUsd(gptToday.costUsd);
-        document.getElementById('today-gpt-turns').textContent = `${gptToday.turns.toLocaleString()} 轮`;
+        document.getElementById('today-gpt-turns').textContent = fmtTurns(gptToday.turns);
         const tgSpeed = gptToday.avgTps > 0 ? ` · ${gptToday.avgTps} tok/s` : ` · 省 ${fmtUsdShort(gptToday.cacheSavingsUsd)}`;
         document.getElementById('today-gpt-sub').textContent =
           `${fmtTokens(gptToday.totalTokens)}${tgSpeed}`;
@@ -4039,14 +4053,14 @@ SOFTWARE.
       document.getElementById('kpi-cache-rate').textContent = `命中 ${hitRate}%`;
       document.getElementById('kpi-cache-savings').textContent = `省 ${fmtUsdShort(t.cacheSavingsUsd)}`;
 
-      document.getElementById('kpi-total-turns').textContent = `${t.turns.toLocaleString()} 轮`;
-      document.getElementById('kpi-total-sessions').textContent = `${t.sessions} 会话`;
+      document.getElementById('kpi-total-turns').textContent = fmtTurns(t.turns);
+      document.getElementById('kpi-total-sessions').textContent = fmtSessions(t.sessions);
       const speedBadge = t.avgTps > 0 ? ` · ${t.avgTps}/s` : '';
       document.querySelector('[data-tip-key="kpi-tokens"]').classList.toggle('is-inactive', !t.totalTokens);
       document.querySelector('[data-tip-key="kpi-cost"]').classList.toggle('is-inactive', !t.costUsd);
       document.querySelector('[data-tip-key="kpi-sessions"]').classList.toggle('is-inactive', !t.turns);
       document.getElementById('kpi-sessions-split').textContent =
-        `C ${totals.claude.sessions} · A ${totals.antigravity.sessions} · G ${gptTotals.sessions} 会话${speedBadge}`;
+        `C ${totals.claude.sessions} · A ${totals.antigravity.sessions} · G ${fmtSessions(gptTotals.sessions)}${speedBadge}`;
       document.querySelectorAll('.kpi-strip .kpi-sub').forEach(value => {
         value.title = value.textContent;
       });
@@ -4066,7 +4080,7 @@ SOFTWARE.
         bar.replaceChildren();
       }
       document.getElementById(`${id}-detail`).textContent = unavailable ? '' :
-        `${window.turns}轮 · ${fmtTokens(window.totalTokens)} · ${quotaCost(window.costUsd, budget, true)}`;
+        `${fmtTurns(window.turns)} · ${fmtTokens(window.totalTokens)} · ${quotaCost(window.costUsd, budget, true)}`;
       const resetAt = quotaResetAt(window);
       const resetTag = document.getElementById(resetId);
       resetTag.hidden = !resetAt && !usageKnown;
@@ -4091,7 +4105,7 @@ SOFTWARE.
 
           const month = plan.thirtyDay;
           document.getElementById(`${id}-30d-inline`).textContent =
-            `30d: ${fmtUsdShort(month.costUsd)} (${month.turns.toLocaleString()}轮 · ${fmtTokens(month.totalTokens)})`;
+            `30d: ${fmtUsdShort(month.costUsd)} (${fmtTurns(month.turns)} · ${fmtTokens(month.totalTokens)})`;
           const hasRoi = knownBudget(plan.monthlyPriceUsd) && Number.isFinite(month.roiMultiplier);
           const roi = document.getElementById(`${id}-roi-badge`);
           roi.textContent = hasRoi ? `回本 ${fmtRoi(month.roiMultiplier)}x` : 'ROI —';
@@ -4099,7 +4113,7 @@ SOFTWARE.
         } else {
           const week = quota.sevenDay;
           document.getElementById('tp-30d-inline').textContent =
-            `7D: ${fmtUsdShort(week.costUsd)} (${week.turns.toLocaleString()}轮 · ${fmtTokens(week.totalTokens)})`;
+            `7D: ${fmtUsdShort(week.costUsd)} (${fmtTurns(week.turns)} · ${fmtTokens(week.totalTokens)})`;
         }
 
         renderQuotaMeter(`${id}-5h`, `${id}-5h-reset`, quota.fiveHour, quota.fiveHourBudgetUsd, tone);
@@ -4888,6 +4902,7 @@ SOFTWARE.
     }
 
     function displayWorkspace({ projectPath, projectLabel }) {
+      if (dashboardLanguage === 'en' && !projectPath && projectLabel === '\u672a\u6307\u5b9a\u5de5\u4f5c\u533a (Global)') return 'Global';
       return dashboardLanguage === 'ja' && !projectPath && projectLabel === '未指定工作区 (Global)'
         ? 'ワークスペース未指定'
         : projectLabel;
@@ -5194,6 +5209,7 @@ SOFTWARE.
       const { plan, quota, label, tone } = getQuotaPool(poolKey);
       const colorVar = `var(--${tone}-color)`;
       const isJapanese = dashboardLanguage === 'ja';
+      const isEnglish = dashboardLanguage === 'en';
       const fiveHour = quota?.fiveHour;
       const sevenDay = quota?.sevenDay;
       const hasFiveHour = fiveHour?.available !== false;
@@ -5228,7 +5244,7 @@ SOFTWARE.
           wbResetPill.style.color = 'var(--agy-color)';
           wbResetPill.style.borderColor = 'color-mix(in srgb, var(--agy-color) 45%, transparent)';
         } else {
-          setIconText(wbResetPill, 'refresh', '自然周期 (7天滚动)');
+          setIconText(wbResetPill, 'refresh', isEnglish ? 'Natural cycle (7-day rolling quota)' : '自然周期 (7天滚动)');
           wbResetPill.style.color = '';
           wbResetPill.style.borderColor = '';
         }
@@ -5236,8 +5252,13 @@ SOFTWARE.
 
       const histTabBtn = document.getElementById('btn-weekly-history-tab');
       if (histTabBtn) {
-        const countSuffix = historyCount > 0 ? ` (${historyCount}${isJapanese ? '件' : '期'})` : '';
-        setIconText(histTabBtn, 'history', `以往周期统计${countSuffix}`);
+        const countSuffix = historyCount > 0
+          ? isJapanese ? ` (${historyCount}件)` : isEnglish ? ` (${historyCount} periods)` : ` (${historyCount}期)`
+          : '';
+        const historyTabLabel = isJapanese
+          ? `以往周期统计${countSuffix}`
+          : isEnglish ? `Past cycles${countSuffix}` : `以往周期统计${countSuffix}`;
+        setIconText(histTabBtn, 'history', historyTabLabel);
       }
 
       document.querySelectorAll('#weekly-view-switcher button').forEach(btn => {
@@ -5265,58 +5286,75 @@ SOFTWARE.
         dailyTable.hidden = true;
         historyTable.hidden = false;
         setIconText(document.getElementById('wb-table-caption'), 'table',
-          isJapanese ? `${label}の利用履歴` : `${label} · 以往周期周额度与等额 API 价格统计`);
+          isJapanese ? `${label}の利用履歴`
+            : isEnglish ? `${label} · Past cycle quota and API costs`
+              : `${label} · 以往周期周额度与等额 API 价格统计`);
 
         if (quickPill) {
-          setIconText(quickPill, 'calendar', `返回本周每日 (${quotaPercent(currentUsed)} · ${quotaCost(sevenDay?.costUsd)}) →`);
-          quickPill.title = '切回本周每日消耗与 5 小时窗口明细';
+          setIconText(quickPill, 'calendar', isEnglish
+            ? `Back to this week (${quotaPercent(currentUsed)} · ${quotaCost(sevenDay?.costUsd)}) →`
+            : `返回本周每日 (${quotaPercent(currentUsed)} · ${quotaCost(sevenDay?.costUsd)}) →`);
+          quickPill.title = isEnglish ? 'Back to this week’s daily usage' : '切回本周每日消耗与 5 小时窗口明细';
         }
 
-        document.getElementById('wb-kpi1-label').textContent = '统计以往周期';
-        document.getElementById('wb-used-pct').textContent = isJapanese ? `${historyCount}件` : `${historyCount} 个周期`;
+        document.getElementById('wb-kpi1-label').textContent = isEnglish ? 'Past cycles' : '统计以往周期';
+        document.getElementById('wb-used-pct').textContent = isJapanese
+          ? `${historyCount}件` : isEnglish ? `${historyCount} cycles` : `${historyCount} 个周期`;
         document.getElementById('wb-used-pct').style.color = 'var(--text-primary)';
         const historySources = [];
         if (wh?.officialCyclesCount > 0) {
-          historySources.push(isJapanese ? `公式記録 ${wh.officialCyclesCount}件` : `官方记录 ${wh.officialCyclesCount} 期`);
+          historySources.push(isJapanese ? `公式記録 ${wh.officialCyclesCount}件`
+            : isEnglish ? `${wh.officialCyclesCount} official cycles` : `官方记录 ${wh.officialCyclesCount} 期`);
         }
         if (knownBudget(sevenDayBudget) && wh?.estimatedCyclesCount > 0) {
-          historySources.push(isJapanese ? `推計 ${wh.estimatedCyclesCount}件` : `估算 ${wh.estimatedCyclesCount} 期`);
+          historySources.push(isJapanese ? `推計 ${wh.estimatedCyclesCount}件`
+            : isEnglish ? `${wh.estimatedCyclesCount} estimated cycles` : `估算 ${wh.estimatedCyclesCount} 期`);
         }
         document.getElementById('wb-rem-pct').textContent =
-          historySources.join(' · ') || (cycles.length ? '用量记录' : '暂无已完成的历史周期');
+          historySources.join(' · ') || (isEnglish
+            ? cycles.length ? 'Usage records' : 'No completed cycles yet'
+            : cycles.length ? '用量记录' : '暂无已完成的历史周期');
 
-        document.getElementById('wb-kpi2-label').textContent = dashboardLanguage === 'ja' ? '累計API換算額' : '往期累计等额 API';
+        document.getElementById('wb-kpi2-label').textContent = isJapanese ? '累計API換算額'
+          : isEnglish ? 'Historical API equivalent' : '往期累计等额 API';
         document.getElementById('wb-kpi2-tag').textContent = 'USD';
         document.getElementById('wb-5h-count').textContent = fmtUsd(wh?.totalCostUsd || 0);
         const allWithCurCost = (wh?.totalCostUsd || 0) + (sevenDay?.costUsd || 0);
         document.getElementById('wb-5h-equiv').textContent =
-          `含本周累计 ${fmtUsd(allWithCurCost)}`;
+          isEnglish ? `Including this week: ${fmtUsd(allWithCurCost)}` : `含本周累计 ${fmtUsd(allWithCurCost)}`;
 
-        document.getElementById('wb-kpi3-label').textContent = '周期平均周额度';
+        document.getElementById('wb-kpi3-label').textContent = isEnglish ? 'Average quota use per cycle' : '周期平均周额度';
         document.getElementById('wb-active-days').textContent = dashboardLanguage === 'ja' ? '平均' : 'AVG';
         document.getElementById('wb-avg-daily-pct').textContent = quotaPercent(historyAverage);
         document.getElementById('wb-peak-day').textContent = hasFiveHour && Number.isFinite(wh?.avgFiveHourWindows)
           ? isJapanese
             ? `5時間枠 平均${wh.avgFiveHourWindows}回`
-            : `平均每周期 ${wh.avgFiveHourWindows} 个 5h 窗口`
+            : isEnglish ? `Avg. ${wh.avgFiveHourWindows} 5-hour windows per cycle`
+              : `平均每周期 ${wh.avgFiveHourWindows} 个 5h 窗口`
           : hasFiveHour ? '—' : noOfficialQuota;
 
-        document.getElementById('wb-kpi4-label').textContent = dashboardLanguage === 'ja' ? '平均API換算額' : '周期平均等额 API';
+        document.getElementById('wb-kpi4-label').textContent = isJapanese ? '平均API換算額'
+          : isEnglish ? 'Average API equivalent per cycle' : '周期平均等额 API';
         document.getElementById('wb-kpi4-tag').textContent = isJapanese ? 'USD' : '$/周';
         document.getElementById('wb-total-cost').textContent = fmtUsd(wh?.avgCostUsd || 0);
         document.getElementById('wb-budget-info').textContent =
-          `单期最高 ${quotaCost(wh?.maxCostUsd)}${budgetLabel ? ` · ${budgetLabel}` : ''}`;
+          isEnglish
+            ? `Highest cycle: ${quotaCost(wh?.maxCostUsd)}${budgetLabel ? ` · ${budgetLabel}` : ''}`
+            : `单期最高 ${quotaCost(wh?.maxCostUsd)}${budgetLabel ? ` · ${budgetLabel}` : ''}`;
 
-        document.getElementById('wb-kpi5-label').textContent = '往期时间跨度';
+        document.getElementById('wb-kpi5-label').textContent = isEnglish ? 'Historical date range' : '往期时间跨度';
         document.getElementById('wb-reset-countdown').textContent = hasFiveHour && Number.isFinite(wh?.totalFiveHourWindows)
-          ? isJapanese ? `5時間枠 ${wh.totalFiveHourWindows}回` : `${wh.totalFiveHourWindows} 个5h`
+          ? isJapanese ? `5時間枠 ${wh.totalFiveHourWindows}回`
+            : isEnglish ? `${wh.totalFiveHourWindows} 5-hour windows` : `${wh.totalFiveHourWindows} 个5h`
           : '—';
         document.getElementById('wb-cycle-range').textContent =
           wh?.earliestCycleStartAt && wh?.latestCycleEndAt
             ? `${fmtShortDate(wh.earliestCycleStartAt)} → ${fmtShortDate(wh.latestCycleEndAt)}`
             : '--';
         document.getElementById('wb-cycle-turns').textContent =
-          `累计 ${(wh?.totalTurns || 0).toLocaleString()} 轮 · ${fmtTokens(wh?.totalTokens || 0)} Tok`;
+          isEnglish
+            ? `Total ${(wh?.totalTurns || 0).toLocaleString()} turns · ${fmtTokens(wh?.totalTokens || 0)} tokens`
+            : `累计 ${(wh?.totalTurns || 0).toLocaleString()} 轮 · ${fmtTokens(wh?.totalTokens || 0)} Tok`;
 
         const tbody = document.getElementById('wb-history-tbody');
         const tfoot = document.getElementById('wb-history-tfoot');
@@ -5324,7 +5362,8 @@ SOFTWARE.
         if (cycles.length === 0) {
           const emptyHistory = isJapanese
             ? '現在の集計期間が終わると、履歴に自動で追加されます'
-            : '暂无已完成的历史周期记录，当前周期结束后将自动归档统计';
+            : isEnglish ? 'Completed cycles will appear here after the current cycle ends.'
+              : '暂无已完成的历史周期记录，当前周期结束后将自动归档统计';
           tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--text-secondary);padding:1.6rem;">${emptyHistory}</td></tr>`;
           tfoot.innerHTML = '';
           return;
@@ -5361,19 +5400,22 @@ SOFTWARE.
               ? `约套餐 ${(c.costUsd / monthlyPriceUsd).toFixed(1)}×`
               : '';
             const windowCount = hasFiveHour && Number.isFinite(c.fiveHourWindowsCount)
-              ? isJapanese ? `${c.fiveHourWindowsCount}回` : `${c.fiveHourWindowsCount} 个 5h 窗口`
+              ? isJapanese ? `${c.fiveHourWindowsCount}回`
+                : isEnglish ? `${c.fiveHourWindowsCount} 5-hour windows` : `${c.fiveHourWindowsCount} 个 5h 窗口`
               : '—';
             const windowEquivalent = knownBudget(fiveHourBudget) && Number.isFinite(c.fiveHourEquivalents)
-              ? isJapanese ? `約${c.fiveHourEquivalents}回分` : `折合 ${c.fiveHourEquivalents} 个满载 5h`
+              ? isJapanese ? `約${c.fiveHourEquivalents}回分`
+                : isEnglish ? `${c.fiveHourEquivalents} full 5-hour windows equivalent` : `折合 ${c.fiveHourEquivalents} 个满载 5h`
               : '';
 
             return `
               <tr>
                 <td style="font-weight:700;">
                   <div>
-                    <span>${isJapanese ? `直近から${c.index}件目` : `上 ${c.index} 周期`}</span>
+                    <span>${isJapanese ? `直近から${c.index}件目`
+                      : isEnglish ? `Cycle ${c.index}` : `上 ${c.index} 周期`}</span>
                     ${srcBadge}${resetModeBadge}
-                    <span style="font-size:0.63rem;color:var(--text-muted);font-weight:600;margin-inline-start:0.25rem;">(${c.durationDays}天)</span>
+                    <span style="font-size:0.63rem;color:var(--text-muted);font-weight:600;margin-inline-start:0.25rem;">(${c.durationDays}${isEnglish ? ' days' : '天'})</span>
                   </div>
                   <div style="font-family:var(--font-mono);font-size:0.65rem;color:var(--text-secondary);font-weight:500;margin-block-start:0.12rem;">
                     ${fmtShortDT(c.cycleStartAt)} → ${fmtShortDT(c.cycleEndAt)}
@@ -5392,7 +5434,9 @@ SOFTWARE.
                 <td class="num">
                   <div class="wb-cost-bar-wrap">
                     <span style="font-family:var(--font-mono);font-weight:800;font-size:0.86rem;color:var(--text-primary);">${fmtUsd(c.costUsd)}</span>
-                    <div class="wb-cost-track" title="${isJapanese ? '過去最高のAPI換算額に対する割合' : '本周期等额 API 价格占历史峰值周期的比例'}">
+                    <div class="wb-cost-track" title="${isJapanese ? '過去最高のAPI換算額に対する割合'
+                      : isEnglish ? 'Cost relative to the highest-cost cycle'
+                        : '本周期等额 API 价格占历史峰值周期的比例'}">
                       <div class="wb-cost-fill" style="width:${costBarWidth}%;background-color:${colorVar};"></div>
                     </div>
                     <span style="font-size:0.6rem;color:var(--text-secondary);">${roiSub}</span>
@@ -5422,14 +5466,18 @@ SOFTWARE.
 
         tfoot.innerHTML = `
           <tr style="background-color:var(--subtle);font-weight:800;">
-            <td>${isJapanese ? `合計・平均 (${historyCount}件)` : `合计 / 周期均值 (${wh.cyclesCount} 期)`}</td>
-            <td style="font-family:var(--font-mono);">均 ${quotaPercent(historyAverage)}</td>
+            <td>${isJapanese ? `合計・平均 (${historyCount}件)`
+              : isEnglish ? `Total / average (${wh.cyclesCount} cycles)` : `合计 / 周期均值 (${wh.cyclesCount} 期)`}</td>
+            <td style="font-family:var(--font-mono);">${isEnglish ? 'Avg.' : '均'} ${quotaPercent(historyAverage)}</td>
             <td class="num" style="font-family:var(--font-mono);">
-              总 ${fmtUsd(wh.totalCostUsd)}
-              <div style="font-size:0.62rem;color:var(--text-secondary);font-weight:600;">${isJapanese ? `期間平均 ${fmtUsd(wh.avgCostUsd)}` : `均 ${fmtUsd(wh.avgCostUsd)} / 周期`}</div>
+              ${isEnglish ? 'Total' : '总'} ${fmtUsd(wh.totalCostUsd)}
+              <div style="font-size:0.62rem;color:var(--text-secondary);font-weight:600;">${isJapanese ? `期間平均 ${fmtUsd(wh.avgCostUsd)}`
+                : isEnglish ? `Avg. ${fmtUsd(wh.avgCostUsd)} / cycle` : `均 ${fmtUsd(wh.avgCostUsd)} / 周期`}</div>
             </td>
             <td>${hasFiveHour && Number.isFinite(wh.totalFiveHourWindows) && Number.isFinite(wh.avgFiveHourWindows)
-              ? isJapanese ? `計${wh.totalFiveHourWindows}回（平均${wh.avgFiveHourWindows}回）` : `共 ${wh.totalFiveHourWindows} 个 (均 ${wh.avgFiveHourWindows}/周)`
+              ? isJapanese ? `計${wh.totalFiveHourWindows}回（平均${wh.avgFiveHourWindows}回）`
+                : isEnglish ? `${wh.totalFiveHourWindows} total (${wh.avgFiveHourWindows} avg. per week)`
+                  : `共 ${wh.totalFiveHourWindows} 个 (均 ${wh.avgFiveHourWindows}/周)`
               : '—'}</td>
             <td class="num">--</td>
             <td class="num">${wh.totalTurns.toLocaleString()} 轮<div style="font-size:0.62rem;color:var(--text-secondary);font-weight:600;">${fmtTokens(wh.totalTokens)}</div></td>
@@ -5444,47 +5492,64 @@ SOFTWARE.
       dailyTable.hidden = false;
       historyTable.hidden = true;
       setIconText(document.getElementById('wb-table-caption'), 'table',
-        isJapanese ? `${label}の日別利用明細` : `${label} · 每日消耗与 5 小时窗口统计`);
+        isJapanese ? `${label}の日別利用明細`
+          : isEnglish ? `${label} · Daily usage and 5-hour window stats`
+            : `${label} · 每日消耗与 5 小时窗口统计`);
 
       if (quickPill) {
-        const historyLabel = isJapanese ? `利用履歴 ${historyCount}件` : `往期 ${historyCount} 周期`;
+        const historyLabel = isJapanese ? `利用履歴 ${historyCount}件`
+          : isEnglish ? `${historyCount} past cycles` : `往期 ${historyCount} 周期`;
         setIconText(quickPill, 'history',
           historyCount > 0
-            ? `${historyLabel} · 累计 ${fmtUsd(wh.totalCostUsd)}${Number.isFinite(historyAverage) ? ` (均 ${quotaPercent(historyAverage)})` : ''} →`
-            : '查看以往周期统计 →');
-        quickPill.title = isJapanese ? '利用履歴を表示' : '点击查看以往周期周额度与等额 API 价格统计';
+            ? isEnglish
+              ? `${historyLabel} · ${fmtUsd(wh.totalCostUsd)}${Number.isFinite(historyAverage) ? ` (avg. ${quotaPercent(historyAverage)})` : ''} →`
+              : `${historyLabel} · 累计 ${fmtUsd(wh.totalCostUsd)}${Number.isFinite(historyAverage) ? ` (均 ${quotaPercent(historyAverage)})` : ''} →`
+            : isEnglish ? 'View past cycles →' : '查看以往周期统计 →');
+        quickPill.title = isJapanese ? '利用履歴を表示'
+          : isEnglish ? 'View past cycles and API costs' : '点击查看以往周期周额度与等额 API 价格统计';
       }
 
-      document.getElementById('wb-kpi1-label').textContent = '本周已用周额度';
-      document.getElementById('wb-kpi2-label').textContent = dashboardLanguage === 'ja' ? '5時間枠の利用回数' : '本周使用 5h 窗口';
+      document.getElementById('wb-kpi1-label').textContent = isEnglish ? 'Weekly quota used' : '本周已用周额度';
+      document.getElementById('wb-kpi2-label').textContent = isJapanese ? '5時間枠の利用回数'
+        : isEnglish ? '5-hour windows used this week' : '本周使用 5h 窗口';
       setIconText(document.getElementById('wb-kpi2-tag'), 'clock', '5H');
-      document.getElementById('wb-kpi3-label').textContent = '日均消耗周额度';
-      document.getElementById('wb-kpi4-label').textContent = '本周累计等价价值';
+      document.getElementById('wb-kpi3-label').textContent = isEnglish ? 'Average daily quota used' : '日均消耗周额度';
+      document.getElementById('wb-kpi4-label').textContent = isEnglish ? 'API value this week' : '本周累计等价价值';
       document.getElementById('wb-kpi4-tag').textContent = 'USD';
-      document.getElementById('wb-kpi5-label').textContent = dashboardLanguage === 'ja' ? '集計期間' : '当前 7D 周期范围';
+      document.getElementById('wb-kpi5-label').textContent = isJapanese ? '集計期間'
+        : isEnglish ? 'Current 7-day cycle' : '当前 7D 周期范围';
 
       document.getElementById('wb-used-pct').textContent = hasSevenDay ? quotaPercent(currentUsed) : noOfficialQuota;
       document.getElementById('wb-used-pct').style.color = getBarColor(currentUsed, colorVar);
       document.getElementById('wb-rem-pct').textContent =
-        Number.isFinite(sevenDay?.remainingPercentage) && hasSevenDay ? `剩余 ${quotaPercent(sevenDay.remainingPercentage)}` : '';
+        Number.isFinite(sevenDay?.remainingPercentage) && hasSevenDay
+          ? isEnglish ? `Remaining ${quotaPercent(sevenDay.remainingPercentage)}` : `剩余 ${quotaPercent(sevenDay.remainingPercentage)}`
+          : '';
 
       document.getElementById('wb-5h-count').textContent = hasFiveHour && Number.isFinite(bd?.totalFiveHourWindowsCount)
-        ? isJapanese ? `${bd.totalFiveHourWindowsCount}回` : `${bd.totalFiveHourWindowsCount} 个窗口`
+        ? isJapanese ? `${bd.totalFiveHourWindowsCount}回`
+          : isEnglish ? `${bd.totalFiveHourWindowsCount} 5-hour windows` : `${bd.totalFiveHourWindowsCount} 个窗口`
         : hasFiveHour ? '—' : noOfficialQuota;
       document.getElementById('wb-5h-equiv').textContent = knownBudget(fiveHourBudget) && Number.isFinite(bd?.totalFiveHourEquivalents)
-        ? isJapanese ? `5時間枠 約${bd.totalFiveHourEquivalents}回分` : `累计折合 ${bd.totalFiveHourEquivalents} 个满载 5h`
+        ? isJapanese ? `5時間枠 約${bd.totalFiveHourEquivalents}回分`
+          : isEnglish ? `${bd.totalFiveHourEquivalents} full 5-hour windows equivalent` : `累计折合 ${bd.totalFiveHourEquivalents} 个满载 5h`
         : '';
 
-      document.getElementById('wb-active-days').textContent = bd && hasSevenDay ? `${bd.activeDaysCount}/${bd.days.length} 天活跃` : '';
+      document.getElementById('wb-active-days').textContent = bd && hasSevenDay
+        ? isEnglish ? `${bd.activeDaysCount} of ${bd.days.length} days active` : `${bd.activeDaysCount}/${bd.days.length} 天活跃`
+        : '';
       document.getElementById('wb-avg-daily-pct').textContent = Number.isFinite(currentUsed) && Number.isFinite(bd?.avgDailyWeeklyPct)
-        ? `${quotaPercent(bd.avgDailyWeeklyPct)} / 日` : '—';
+        ? isEnglish ? `${quotaPercent(bd.avgDailyWeeklyPct)} per day` : `${quotaPercent(bd.avgDailyWeeklyPct)} / 日` : '—';
       document.getElementById('wb-peak-day').textContent = Number.isFinite(currentUsed) && Number.isFinite(bd?.peakDay?.weeklyQuotaPct)
-        ? `最高 ${bd.peakDay.shortDate}(${displayWeeklyWeekday(bd.peakDay)}) ${quotaPercent(bd.peakDay.weeklyQuotaPct)}`
+        ? isEnglish
+          ? `Peak: ${bd.peakDay.shortDate} (${displayWeeklyWeekday(bd.peakDay)}) · ${quotaPercent(bd.peakDay.weeklyQuotaPct)}`
+          : `最高 ${bd.peakDay.shortDate}(${displayWeeklyWeekday(bd.peakDay)}) ${quotaPercent(bd.peakDay.weeklyQuotaPct)}`
         : '';
 
       document.getElementById('wb-total-cost').textContent = hasSevenDay ? quotaCost(sevenDay?.costUsd) : '—';
       const ratioLabel = budgetLabel && knownBudget(fiveHourBudget) && Number.isFinite(bd?.fiveHourToWeeklyRatio)
-        ? isJapanese ? `（5時間枠 約${bd.fiveHourToWeeklyRatio}回分）` : ` (≈${bd.fiveHourToWeeklyRatio}个 5h 满额)`
+        ? isJapanese ? `（5時間枠 約${bd.fiveHourToWeeklyRatio}回分）`
+          : isEnglish ? ` (${bd.fiveHourToWeeklyRatio} full 5-hour windows per weekly quota)` : ` (≈${bd.fiveHourToWeeklyRatio}个 5h 满额)`
         : '';
       document.getElementById('wb-budget-info').textContent = budgetLabel + ratioLabel;
 
@@ -5492,11 +5557,14 @@ SOFTWARE.
       document.getElementById('wb-cycle-range').textContent = resetAt
         ? `${fmtShortDT(sevenDay.cycleStartAt)} → ${fmtShortDT(resetAt)}` : '—';
       document.getElementById('wb-cycle-turns').textContent = sevenDay && hasSevenDay
-        ? `本周累计 ${sevenDay.turns.toLocaleString()} 轮 · ${fmtTokens(sevenDay.totalTokens)} Tok` : '';
+        ? isEnglish
+          ? `This week: ${sevenDay.turns.toLocaleString()} turns · ${fmtTokens(sevenDay.totalTokens)} tokens`
+          : `本周累计 ${sevenDay.turns.toLocaleString()} 轮 · ${fmtTokens(sevenDay.totalTokens)} Tok`
+        : '';
 
       const tbody = document.getElementById('wb-days-tbody');
       if (!bd || !hasSevenDay) {
-        tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--text-secondary);padding:1.4rem;">暂无周额度每日统计数据</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--text-secondary);padding:1.4rem;">${isEnglish ? 'No daily quota data available' : '暂无周额度每日统计数据'}</td></tr>`;
         return;
       }
       const showDailyPercent = Number.isFinite(currentUsed);
@@ -5513,18 +5581,25 @@ SOFTWARE.
             : 0;
           const barColor = getBarColor(dayPct * 2.2, colorVar);
 
-          let winHtml = `<span style="color:var(--text-muted);">${hasFiveHour && d.fiveHourWindowsCount === 0 ? (isJapanese ? '0回' : '0 个窗口') : '—'}</span>`;
+          let winHtml = `<span style="color:var(--text-muted);">${hasFiveHour && d.fiveHourWindowsCount === 0
+            ? isJapanese ? '0回' : isEnglish ? '0 windows' : '0 个窗口' : '—'}</span>`;
           if (hasFiveHour && d.fiveHourWindowsCount > 0) {
             const pills = d.fiveHourWindows
               .map(w => {
                 const pct = knownBudget(fiveHourBudget) && Number.isFinite(w.fiveHourUsedPct)
                   ? ` (${quotaPercent(w.fiveHourUsedPct)})` : '';
-                return `<span class="wb-win-pill" title="5小时窗口 #${w.windowIndex} (${w.rangeLabel}) · ${w.turns} 轮 · ${fmtUsd(w.costUsd)}">${uiIcon('clock')} ${w.startLabel}${pct}</span>`;
+                const title = isEnglish
+                  ? `5-hour window #${w.windowIndex} (${w.rangeLabel}) · ${w.turns} turns · ${fmtUsd(w.costUsd)}`
+                  : `5小时窗口 #${w.windowIndex} (${w.rangeLabel}) · ${w.turns} 轮 · ${fmtUsd(w.costUsd)}`;
+                return `<span class="wb-win-pill" title="${title}">${uiIcon('clock')} ${w.startLabel}${pct}</span>`;
               })
               .join('');
-            const winCount = isJapanese ? `${d.fiveHourWindowsCount}回` : `${d.fiveHourWindowsCount} 个 5h 窗口`;
+            const winCount = isJapanese ? `${d.fiveHourWindowsCount}回`
+              : isEnglish ? `${d.fiveHourWindowsCount} 5-hour windows` : `${d.fiveHourWindowsCount} 个 5h 窗口`;
             const winEquivalent = knownBudget(fiveHourBudget) && Number.isFinite(d.fiveHourEquivalent)
-              ? isJapanese ? `（約<strong>${d.fiveHourEquivalent}</strong>回分）` : `(折合 <strong>${d.fiveHourEquivalent}</strong> 个满载 5h)`
+              ? isJapanese ? `（約<strong>${d.fiveHourEquivalent}</strong>回分）`
+                : isEnglish ? `(<strong>${d.fiveHourEquivalent}</strong> full windows equivalent)`
+                  : `(折合 <strong>${d.fiveHourEquivalent}</strong> 个满载 5h)`
               : '';
             winHtml = `
               <div style="display:flex;align-items:center;justify-content:space-between;gap:0.4rem;flex-wrap:wrap;">
@@ -5587,18 +5662,23 @@ SOFTWARE.
         .join('');
     }
 
-    const weeklyWeekdayFormatter = new Intl.DateTimeFormat('ja-JP', { weekday: 'short', timeZone: 'UTC' });
+    const weeklyWeekdayFormatter = new Intl.DateTimeFormat(dashboardDateLocale, { weekday: 'short', timeZone: 'UTC' });
 
     function displayWeeklyWeekday(day) {
-      return dashboardLanguage === 'ja'
+      return dashboardLanguage !== 'zh'
         ? weeklyWeekdayFormatter.format(new Date(`${day.date}T00:00:00Z`))
         : day.weekday;
     }
 
     function displayCycleSliceNote(note, mode) {
-      if (dashboardLanguage !== 'ja' || !note) return note;
+      if (dashboardLanguage === 'zh' || !note) return note;
       const time = note.match(/\d{2}:\d{2}/)?.[0];
       if (!time) return note;
+      if (dashboardLanguage === 'en') {
+        if (note.startsWith('\u81f3 ')) return `Reset at ${time}`;
+        const reason = mode === 'in_cycle' ? 'Mid-cycle reset' : mode === 'recalculate' ? 'Recalculated' : 'Usage';
+        return `${reason} from ${time}`;
+      }
       if (note.startsWith('至 ')) return `${time} リセット`;
       const prefix = mode === 'in_cycle' ? '週内リセット後、' : mode === 'recalculate' ? '再計算後、' : '';
       return `${prefix}${time}から集計`;
@@ -6577,6 +6657,7 @@ SOFTWARE.
     }
 
     function getMetricLabel() {
+      if (dashboardLanguage === 'en') return `${tcAgg === 'median' ? 'Median' : 'Average'} cost per ${tcUnit}`;
       const unitTxt = tcUnit === 'turn' ? '每轮' : tcUnit === 'prompt' ? '每次提问' : '每会话';
       const aggTxt = tcAgg === 'median' ? '中位数' : '均价';
       return `${unitTxt}${aggTxt}`;
@@ -6719,10 +6800,10 @@ SOFTWARE.
       document.getElementById('tc-kpi-top-label').textContent =
         tcUnit === 'turn' ? '单轮成本最高模型' : tcUnit === 'prompt' ? '单次提问最高模型' : '单会话成本最高模型';
       const metricLabel = getMetricLabel();
-      setIconText(document.getElementById('tc-chart-title'), 'trend', dashboardLanguage === 'ja'
+      setIconText(document.getElementById('tc-chart-title'), 'trend', dashboardLanguage === 'en' ? `${metricLabel} by tier` : dashboardLanguage === 'ja'
         ? `ティア別コストの比較（${metricLabel}）`
         : `各模型不同等级${metricLabel}变化曲线`);
-      setIconText(document.getElementById('tc-table-title'), 'table', dashboardLanguage === 'ja'
+      setIconText(document.getElementById('tc-table-title'), 'table', dashboardLanguage === 'en' ? `${metricLabel} by model and tier` : dashboardLanguage === 'ja'
         ? `ティア別コスト明細（${metricLabel}）`
         : `每个模型各档位${metricLabel}明细表`);
 

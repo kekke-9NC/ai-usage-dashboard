@@ -26,6 +26,15 @@ final class LocalDashboardTests: XCTestCase {
             URLQueryItem(name: "lang", value: "ja"),
             URLQueryItem(name: "tz", value: "Asia/Tokyo")
         ])
+        let english = try XCTUnwrap(URLComponents(
+            url: endpoint.snapshotURL(language: .en),
+            resolvingAgainstBaseURL: false
+        ))
+        XCTAssertEqual(english.queryItems, [
+            URLQueryItem(name: "days", value: "30"),
+            URLQueryItem(name: "lang", value: "en"),
+            URLQueryItem(name: "tz", value: "Asia/Tokyo")
+        ])
         let chinese = try XCTUnwrap(URLComponents(
             url: endpoint.snapshotURL(language: .zh, force: true),
             resolvingAgainstBaseURL: false
@@ -38,6 +47,7 @@ final class LocalDashboardTests: XCTestCase {
         ])
         XCTAssertEqual(endpoint.syncURL(language: .ja).absoluteString, "http://127.0.0.1:4339/api/quota-sync?lang=ja")
         XCTAssertEqual(endpoint.websiteURL(language: .zh).absoluteString, "http://127.0.0.1:4339/?lang=zh")
+        XCTAssertEqual(endpoint.websiteURL(language: .en).absoluteString, "http://127.0.0.1:4339/?lang=en")
     }
 
     func testManualPlanVisibilityRequiresUsableDetectionAndKeepsLegacyFallback() throws {
@@ -61,6 +71,19 @@ final class LocalDashboardTests: XCTestCase {
         """#)
         XCTAssertEqual(legacy.visibleProviders, [.claude])
         XCTAssertEqual(legacy.quotaStatus?[.claude]?.displayPlan, "Claude Pro")
+    }
+
+    func testNoPlanSentinelsAreHiddenAcrossEnglishJapaneseAndChinese() throws {
+        let sentinels = [
+            "unknown plan", "no plan detected", "plan not detected", "not detected",
+            "プラン未検出", "未検出のプラン", "プランが検出されません",
+            "未知套餐", "未检测到套餐", "未识别套餐", "没有检测到套餐"
+        ]
+
+        for sentinel in sentinels {
+            let quota = try decode(ProviderQuota.self, #"{"planName":"\#(sentinel)"}"#)
+            XCTAssertNil(quota.displayPlan, "Expected sentinel to be hidden: \(sentinel)")
+        }
     }
 
     func testSnapshotDecodesMissingValuesZeroesAndUnavailableWindows() throws {
@@ -165,6 +188,22 @@ final class LocalDashboardTests: XCTestCase {
         XCTAssertEqual(WidgetFormat.tokens(1_234_567).contains("$"), false)
     }
 
+    func testEnglishLanguageUsesEnglishFormattingAndLabels() throws {
+        XCTAssertEqual(WidgetLanguage.en.text("English", "日本語", "中文"), "English")
+        XCTAssertEqual(WidgetLanguage.ja.text("English", "日本語", "中文"), "日本語")
+        XCTAssertEqual(WidgetLanguage.zh.text("English", "日本語", "中文"), "中文")
+        XCTAssertEqual(WidgetLanguage.en.localeID, "en_US")
+        XCTAssertEqual(WidgetFormat.tokens(1_234_567), "1,234,567")
+        XCTAssertEqual(WidgetFormat.dollars(1_234.5), "$1,234.50")
+        XCTAssertEqual(WidgetFormat.turns(1_234, in: .en), "1,234 turns")
+
+        let instant = try XCTUnwrap(DashboardDate.parse("2026-08-01T01:23:45Z"))
+        let date = WidgetFormat.date(instant, in: .en, includeDay: true)
+        XCTAssertTrue(date.hasPrefix("8/1/26"), date)
+        XCTAssertTrue(date.contains(":23"), date)
+        XCTAssertTrue(date.hasSuffix("AM"), date)
+    }
+
     func testQuotaLevelsUseInclusiveCriticalAndCautionBoundaries() {
         XCTAssertEqual(QuotaLevel(remaining: nil), .unknown)
         XCTAssertEqual(QuotaLevel(remaining: 0), .critical)
@@ -202,8 +241,14 @@ final class LocalDashboardTests: XCTestCase {
         let now = try XCTUnwrap(DashboardDate.parse("2026-08-01T01:00:00Z"))
         XCTAssertEqual(WidgetFormat.countdown(window: estimate, now: now, in: .ja), "約 1日 1時間")
         XCTAssertEqual(WidgetFormat.countdown(window: estimate, now: now, in: .zh), "约 1天 1小时")
+        XCTAssertEqual(WidgetFormat.countdown(window: estimate, now: now, in: .en), "≈1d 1h")
+        let shortEstimate = try decode(QuotaWindow.self, #"{"resetsAt":"2026-08-02T00:59:00Z","resetSource":"estimated"}"#)
+        XCTAssertEqual(WidgetFormat.countdown(window: shortEstimate, now: now, in: .en), "≈23h 59m")
+        let fiveMinutes = try decode(QuotaWindow.self, #"{"resetsAt":"2026-08-01T01:05:00Z","resetSource":"official_live"}"#)
+        XCTAssertEqual(WidgetFormat.countdown(window: fiveMinutes, now: now, in: .en), "5m")
         let official = try decode(QuotaWindow.self, #"{"resetsAt":"2026-08-01T01:00:30.000Z","resetSource":"official_live"}"#)
         XCTAssertEqual(WidgetFormat.countdown(window: official, now: now, in: .ja), "1分未満")
+        XCTAssertEqual(WidgetFormat.countdown(window: official, now: now, in: .en), "<1m")
         XCTAssertEqual(WidgetFormat.countdown(window: official, now: now.addingTimeInterval(60), in: .zh), "已到重置时间")
         XCTAssertEqual(WidgetFormat.countdown(window: nil, now: now, in: .ja), "—")
     }
