@@ -2,6 +2,8 @@ import AppKit
 import SwiftUI
 
 enum PanelGeometry {
+    // 857 pt was measured from the previous three-section layout in the synced fixture.
+    static func height(expanded: Bool) -> CGFloat { expanded ? 857 : 404 }
     static func width(expanded: Bool) -> CGFloat { expanded ? 340 : 304 }
 
     static func screenIndex(for position: CGPoint, screenFrames: [CGRect]) -> Int? {
@@ -51,7 +53,7 @@ final class WidgetPanelController {
     init(model: WidgetState, menu: NSMenu) {
         self.model = model
         let expanded = model.preferences.isExpanded
-        contentHeight = expanded ? 760 : 320
+        contentHeight = PanelGeometry.height(expanded: expanded)
         desiredPosition = model.preferences.position
         panel = WidgetPanel(
             contentRect: CGRect(x: 0, y: 0, width: PanelGeometry.width(expanded: expanded), height: contentHeight),
@@ -136,9 +138,11 @@ final class WidgetPanelController {
         positionPanel(remember: true)
     }
 
-    private func reportHeight(_ height: CGFloat) {
-        guard height.isFinite, height > 0, ceil(height) != contentHeight else { return }
-        contentHeight = ceil(height)
+    private func reportHeight(_ measuredHeight: CGFloat) {
+        guard measuredHeight.isFinite, measuredHeight > 0 else { return }
+        let targetHeight = PanelGeometry.height(expanded: model.preferences.isExpanded)
+        guard targetHeight != contentHeight else { return }
+        contentHeight = targetHeight
         DispatchQueue.main.async { [weak self] in
             self?.positionPanel()
         }

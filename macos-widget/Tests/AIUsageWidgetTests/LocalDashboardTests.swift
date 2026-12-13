@@ -40,6 +40,29 @@ final class LocalDashboardTests: XCTestCase {
         XCTAssertEqual(endpoint.websiteURL(language: .zh).absoluteString, "http://127.0.0.1:4339/?lang=zh")
     }
 
+    func testManualPlanVisibilityRequiresUsableDetectionAndKeepsLegacyFallback() throws {
+        let snapshot = try decode(DashboardSnapshot.self, #"""
+        {
+          "quotaStatus": {
+            "claude": {"planName":"Claude Pro", "planSource":"manual", "detectedPlanName":null},
+            "gpt": {"planName":"ChatGPT Plus", "planSource":"manual", "detectedPlanName":"ChatGPT SCI"},
+            "antigravity": {"planName":"Google AI Pro", "planSource":"manual", "detectedPlanName":"  Unknown   plan "}
+          }
+        }
+        """#)
+
+        XCTAssertEqual(snapshot.visibleProviders, [.gpt])
+        XCTAssertEqual(snapshot.quotaStatus?[.gpt]?.displayPlan, "ChatGPT Plus")
+        XCTAssertFalse(snapshot.quotaStatus?[.claude]?.isDetected ?? true)
+        XCTAssertFalse(snapshot.quotaStatus?[.antigravity]?.isDetected ?? true)
+
+        let legacy = try decode(DashboardSnapshot.self, #"""
+        {"quotaStatus":{"claude":{"planName":"Claude Pro"}}}
+        """#)
+        XCTAssertEqual(legacy.visibleProviders, [.claude])
+        XCTAssertEqual(legacy.quotaStatus?[.claude]?.displayPlan, "Claude Pro")
+    }
+
     func testSnapshotDecodesMissingValuesZeroesAndUnavailableWindows() throws {
         let snapshot = try decode(DashboardSnapshot.self, #"""
         {
@@ -91,6 +114,55 @@ final class LocalDashboardTests: XCTestCase {
             0.123,
             accuracy: 0.000_01
         )
+    }
+
+    func testSubscriptionUsageCountsOnlySubscriptionRowsAndAggregatesEffortVariants() throws {
+        let snapshot = try decode(DashboardSnapshot.self, #"""
+        {
+          "todayStats": {
+            "combined": {"costUsd": 12.50, "turns": 19, "totalTokens": 1234567},
+            "claude": {"totalTokens": 700},
+            "gpt": {"totalTokens": 9000},
+            "antigravity": {"totalTokens": 10000},
+            "models": [
+              {"platform":"claude","model":"claude-opus-5-5 (High)","billingSource":"external-api","isExternalApi":true,"totalTokens":700},
+              {"platform":"gpt","model":"gpt-6.2-sol (High)","billingSource":"subscription","isExternalApi":false,"totalTokens":60},
+              {"platform":"gpt","model":"gpt-6.2-sol (Medium)","billingSource":"subscription","isExternalApi":false,"totalTokens":50},
+              {"platform":"gpt","model":"other-model (High)","billingSource":"subscription","isExternalApi":false,"totalTokens":110},
+              {"platform":"gpt","model":"unused-model (Low)","billingSource":"subscription","isExternalApi":false,"totalTokens":0},
+              {"platform":"gpt","model":"external-flagged","billingSource":"subscription","isExternalApi":true,"totalTokens":9000},
+              {"platform":"gpt","model":"external-billing","billingSource":"external-api","isExternalApi":false,"totalTokens":8000},
+              {"platform":"gpt","model":"vertex-billing","billingSource":"vertex-ai","isExternalApi":false,"totalTokens":7000},
+              {"platform":"antigravity","model":"subscription-labelled-but-undetected","billingSource":"subscription","isExternalApi":false,"totalTokens":10000}
+            ]
+          },
+          "quotaStatus": {
+            "claude": {"planName":"Claude Pro"},
+            "gpt": {"planName":"ChatGPT Plus"},
+            "antigravity": {"planName":"Unknown plan"}
+          }
+        }
+        """#)
+
+        XCTAssertEqual(snapshot.todayStats?.combined?.totalTokens, 1_234_567)
+        XCTAssertEqual(snapshot.visibleProviders, [.claude, .gpt])
+
+        let claudeUsage = snapshot.subscriptionUsage(for: .claude)
+        XCTAssertEqual(claudeUsage.totalTokens, 0)
+        XCTAssertNil(claudeUsage.topModel)
+
+        let gptUsage = snapshot.subscriptionUsage(for: .gpt)
+        XCTAssertEqual(gptUsage.totalTokens, 220)
+        // Effort variants sum to 110, tying other-model; canonical name breaks the tie.
+        XCTAssertEqual(gptUsage.topModel, "gpt-6.2-sol")
+
+    }
+
+    func testTokenFormatKeepsZeroDistinctFromMissingAndOmitsCurrency() {
+        XCTAssertEqual(WidgetFormat.tokens(nil), "—")
+        XCTAssertEqual(WidgetFormat.tokens(0), "0")
+        XCTAssertEqual(WidgetFormat.tokens(1_234_567), "1,234,567")
+        XCTAssertEqual(WidgetFormat.tokens(1_234_567).contains("$"), false)
     }
 
     func testQuotaLevelsUseInclusiveCriticalAndCautionBoundaries() {
@@ -159,7 +231,7 @@ final class LocalDashboardTests: XCTestCase {
             if url?.path == "/api/snapshot" {
                 XCTAssertEqual(request.httpMethod, "GET")
                 XCTAssertEqual(url?.query, "days=30&lang=ja&tz=Asia/Tokyo")
-                return .json(#"{"todayStats":{"combined":{"costUsd":4.25,"turns":8}}}"#)
+                return .json(#"{"todayStats":{"combined":{"costUsd":4.25,"turns":8,"totalTokens":42}}}"#)
             }
             XCTAssertEqual(url?.path, "/api/quota-sync")
             XCTAssertEqual(url?.query, "lang=zh")
@@ -174,6 +246,7 @@ final class LocalDashboardTests: XCTestCase {
         defer { DashboardStub.remove(port: port) }
         let snapshot = try await client.snapshot(language: .ja)
         XCTAssertEqual(snapshot.todayStats?.combined?.costUsd, 4.25)
+        XCTAssertEqual(snapshot.todayStats?.combined?.totalTokens, 42)
         let response = try await client.syncQuotas(language: .zh)
         XCTAssertEqual(response.confirmedProviders, 1)
     }

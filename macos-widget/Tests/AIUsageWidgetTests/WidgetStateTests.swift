@@ -94,6 +94,11 @@ final class WidgetStateTests: XCTestCase {
     }
 
     func testPanelFitsChangedDisplayAndKeepsTopWhenResizing() {
+        XCTAssertEqual(PanelGeometry.width(expanded: false), 304)
+        XCTAssertEqual(PanelGeometry.height(expanded: false), 404)
+        XCTAssertEqual(PanelGeometry.width(expanded: true), 340)
+        XCTAssertEqual(PanelGeometry.height(expanded: true), 857)
+
         let main = CGRect(x: 0, y: 0, width: 900, height: 650)
         let second = CGRect(x: -700, y: 200, width: 700, height: 400)
         let position = CGPoint(x: -300, y: 500)
