@@ -40,6 +40,29 @@ final class LocalDashboardTests: XCTestCase {
         XCTAssertEqual(endpoint.websiteURL(language: .zh).absoluteString, "http://127.0.0.1:4339/?lang=zh")
     }
 
+    func testManualPlanVisibilityRequiresUsableDetectionAndKeepsLegacyFallback() throws {
+        let snapshot = try decode(DashboardSnapshot.self, #"""
+        {
+          "quotaStatus": {
+            "claude": {"planName":"Claude Pro", "planSource":"manual", "detectedPlanName":null},
+            "gpt": {"planName":"ChatGPT Plus", "planSource":"manual", "detectedPlanName":"ChatGPT SCI"},
+            "antigravity": {"planName":"Google AI Pro", "planSource":"manual", "detectedPlanName":"  Unknown   plan "}
+          }
+        }
+        """#)
+
+        XCTAssertEqual(snapshot.visibleProviders, [.gpt])
+        XCTAssertEqual(snapshot.quotaStatus?[.gpt]?.displayPlan, "ChatGPT Plus")
+        XCTAssertFalse(snapshot.quotaStatus?[.claude]?.isDetected ?? true)
+        XCTAssertFalse(snapshot.quotaStatus?[.antigravity]?.isDetected ?? true)
+
+        let legacy = try decode(DashboardSnapshot.self, #"""
+        {"quotaStatus":{"claude":{"planName":"Claude Pro"}}}
+        """#)
+        XCTAssertEqual(legacy.visibleProviders, [.claude])
+        XCTAssertEqual(legacy.quotaStatus?[.claude]?.displayPlan, "Claude Pro")
+    }
+
     func testSnapshotDecodesMissingValuesZeroesAndUnavailableWindows() throws {
         let snapshot = try decode(DashboardSnapshot.self, #"""
         {

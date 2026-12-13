@@ -2,7 +2,8 @@ import AppKit
 import SwiftUI
 
 enum PanelGeometry {
-    static func height(expanded: Bool) -> CGFloat { expanded ? 760 : 404 }
+    // 857 pt was measured from the previous three-section layout in the synced fixture.
+    static func height(expanded: Bool) -> CGFloat { expanded ? 857 : 404 }
     static func width(expanded: Bool) -> CGFloat { expanded ? 340 : 304 }
 
     static func screenIndex(for position: CGPoint, screenFrames: [CGRect]) -> Int? {

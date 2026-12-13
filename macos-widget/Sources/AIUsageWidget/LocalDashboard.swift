@@ -133,6 +133,7 @@ struct MonthlyValue: Decodable {
 
 struct ProviderQuota: Decodable {
     let planName: String?
+    let planSource: String?
     let detectedPlanName: String?
     let monthlyPriceUsd: Double?
     let fiveHour: QuotaWindow?
@@ -140,17 +141,28 @@ struct ProviderQuota: Decodable {
     let thirtyDay: MonthlyValue?
 
     var displayPlan: String? {
-        for candidate in [planName, detectedPlanName].compactMap({ $0 }) {
-            let name = candidate.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-            switch name.lowercased() {
-            case "", "unknown", "unknown plan", "プラン未検出", "未知套餐", "未检测到套餐": continue
-            default: return name
-            }
+        for candidate in [planName, detectedPlanName] {
+            if let name = usablePlanName(candidate) { return name }
         }
         return nil
     }
 
-    var isDetected: Bool { displayPlan != nil }
+    var isDetected: Bool {
+        if planSource?.caseInsensitiveCompare("manual") == .orderedSame {
+            return usablePlanName(detectedPlanName) != nil
+        }
+        return displayPlan != nil
+    }
+
+    private func usablePlanName(_ candidate: String?) -> String? {
+        guard let candidate else { return nil }
+        let name = candidate.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        switch name.lowercased() {
+        case "", "unknown", "unknown plan", "none", "null", "undefined", "unspecified",
+             "not set", "not-set", "not_set", "プラン未検出", "未知套餐", "未检测到套餐": return nil
+        default: return name
+        }
+    }
 
     var lastSync: Date? {
         [fiveHour?.syncDate, sevenDay?.syncDate].compactMap { $0 }.max()
