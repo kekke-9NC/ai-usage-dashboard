@@ -522,7 +522,7 @@ enum WidgetFormat {
             let days = minutes / 1_440
             let hours = minutes / 60 % 24
             remaining = language.text(
-                "\(days) \(days == 1 ? "day" : "days") \(hours) \(hours == 1 ? "hour" : "hours")",
+                "\(days)d \(hours)h",
                 "\(days)日 \(hours)時間",
                 "\(days)天 \(hours)小时"
             )
@@ -530,21 +530,21 @@ enum WidgetFormat {
             let hours = minutes / 60
             let remainder = minutes % 60
             remaining = language.text(
-                "\(hours) \(hours == 1 ? "hour" : "hours") \(remainder) \(remainder == 1 ? "minute" : "minutes")",
+                "\(hours)h \(remainder)m",
                 "\(hours)時間 \(remainder)分",
                 "\(hours)小时 \(remainder)分"
             )
         } else if minutes > 0 {
             remaining = language.text(
-                "\(minutes) \(minutes == 1 ? "minute" : "minutes")",
+                "\(minutes)m",
                 "\(minutes)分",
                 "\(minutes)分钟"
             )
         } else {
-            remaining = language.text("Less than 1 minute", "1分未満", "不到1分钟")
+            remaining = language.text("<1m", "1分未満", "不到1分钟")
         }
         return window?.resetSource == "estimated"
-            ? language.text("About \(remaining)", "約 \(remaining)", "约 \(remaining)")
+            ? language.text("≈\(remaining)", "約 \(remaining)", "约 \(remaining)")
             : remaining
     }
 }

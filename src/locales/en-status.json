@@ -70,5 +70,19 @@
   "与": "and",
   "双池": "both pools",
   "官方重置重算前段": "segment before the official reset recalculation",
-  "默认": "Default"
+  "默认": "Default",
+  "Claude Desktop 官方历史对齐": "Based on Claude Desktop quota history",
+  "周内重置已对齐": "Adjusted for a mid-cycle reset",
+  "自然周期已重算": "Scheduled cycle recalculated",
+  "已应用周内重置": "Mid-cycle reset applied",
+  "起算": "onward",
+  "保持原自然重置时间": "scheduled reset unchanged",
+  "已应用完全重置": "Full reset applied",
+  "已重算自然重置时间": "scheduled reset recalculated",
+  "Antigravity 第三方官方配额直连": "Live third-party quota from Antigravity",
+  "离散 7d 周期测算": "Estimated from 7-day cycles",
+  "当前配额池没有可撤销的手动重置覆盖": "There is no manual reset to undo for this quota pool",
+  "周内重置起算": "After mid-cycle reset at",
+  "重算起算": "Recalculated from",
+  "周内重置前段": "Before the mid-cycle reset"
 }

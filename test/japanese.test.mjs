@@ -183,6 +183,11 @@ test('English dashboard translates captions and input labels and retains the lan
   assert.ok(activityLabel);
   assert.ok(languageLabel);
   assert.ok(english.includes(activityLabel));
+  assert.match(english, /5-hour rolling quota/i);
+  assert.match(english, /7-day rolling quota/i);
+  assert.doesNotMatch(english, /5Hourly|7Daily|API equivalent API/i);
+  assert.match(english, /id="chart-metric-toggle"[^>]+aria-label="Daily metrics"/);
+  assert.match(english, /data-tz="Asia\/Tokyo" class="active" aria-pressed="true"/);
   assert.ok(english.includes(`aria-label="${languageLabel}"`));
   assert.match(english, /id="session-search"[^>]+placeholder="[^"]+"/);
   assert.match(english, /id="tc-model-search"[^>]+placeholder="[^"]+"/);
@@ -291,12 +296,18 @@ test('English localizes automatic resets and keeps template identifiers intact',
   const note = '5H 窗口官方回血重置 (75% → 10%)';
   const payload = {
     quotaResets: [{ source: 'auto', note }, { source: 'manual', note }],
+    quotaStatus: {
+      claude: { resetSourceLabel: 'Claude Desktop 官方历史对齐' },
+      gpt: { quotaSourceLabel: '已应用周内重置 (10:45:30 起算 · 保持原自然重置时间)' }
+    },
     plansCatalog: { gpt: { plus: { name: 'ChatGPT Plus ($20/月)' } } },
     tierCostStats: { tiers: [{ label: '默认', tierLabel: '默认', key: 'default' }] }
   };
   const translated = localizeApiPayload(payload, 'en');
   assert.match(translated.quotaResets[0].note, /reset .*75% → 10%/);
   assert.equal(translated.quotaResets[1].note, note);
+  assert.equal(translated.quotaStatus.claude.resetSourceLabel, 'Based on Claude Desktop quota history');
+  assert.equal(translated.quotaStatus.gpt.quotaSourceLabel, 'Mid-cycle reset applied (10:45:30 onward · scheduled reset unchanged)');
   assert.equal(translated.plansCatalog.gpt.plus.name, 'ChatGPT Plus ($20/month)');
   assert.deepEqual(translated.tierCostStats.tiers[0], { label: 'Default', tierLabel: 'Default', key: 'default' });
   const script = '<script>const t = `${date}T00:00:00Z #id${i} ${width}px`;</script>';
