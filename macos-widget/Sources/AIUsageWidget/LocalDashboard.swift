@@ -42,6 +42,20 @@ struct ProviderValues<Value: Decodable>: Decodable {
 struct UsageValue: Decodable {
     let costUsd: Double?
     let turns: Int?
+    let totalTokens: Int?
+}
+
+struct ModelUsage: Decodable {
+    let platform: String?
+    let model: String?
+    let billingSource: String?
+    let isExternalApi: Bool?
+    let totalTokens: Int?
+}
+
+struct SubscriptionUsage {
+    let totalTokens: Int?
+    let topModel: String?
 }
 
 struct TodayStats: Decodable {
@@ -49,6 +63,7 @@ struct TodayStats: Decodable {
     let claude: UsageValue?
     let gpt: UsageValue?
     let antigravity: UsageValue?
+    let models: [ModelUsage]?
 
     subscript(provider: Provider) -> UsageValue? {
         switch provider {
@@ -135,6 +150,8 @@ struct ProviderQuota: Decodable {
         return nil
     }
 
+    var isDetected: Bool { displayPlan != nil }
+
     var lastSync: Date? {
         [fiveHour?.syncDate, sevenDay?.syncDate].compactMap { $0 }.max()
     }
@@ -146,6 +163,75 @@ struct DashboardSnapshot: Decodable {
     let generatedAt: String?
 
     var generatedDate: Date? { DashboardDate.parse(generatedAt) }
+
+    var visibleProviders: [Provider] {
+        Provider.allCases.filter { quotaStatus?[$0]?.isDetected == true }
+    }
+
+    func subscriptionUsage(for provider: Provider) -> SubscriptionUsage {
+        guard let models = todayStats?.models else {
+            return SubscriptionUsage(totalTokens: nil, topModel: nil)
+        }
+        let rows = models.filter { row in
+            row.platform?.caseInsensitiveCompare(provider.rawValue) == .orderedSame
+                && row.billingSource?.caseInsensitiveCompare("subscription") == .orderedSame
+                && row.isExternalApi != true
+                && row.model?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
+        }
+
+        let tokenRows = rows.compactMap { row -> (String, Int)? in
+            guard let rawName = row.model,
+                  let tokens = row.totalTokens,
+                  tokens >= 0
+            else { return nil }
+            return (Self.canonicalModelName(rawName), tokens)
+        }
+        let totalTokens: Int?
+        if !tokenRows.isEmpty {
+            totalTokens = Self.saturatingSum(tokenRows.map(\.1))
+        } else if rows.isEmpty, quotaStatus?[provider]?.isDetected == true {
+            // A detected subscription with no billable model activity used zero tokens today.
+            totalTokens = 0
+        } else {
+            totalTokens = nil
+        }
+
+        var totalsByModel: [String: Int] = [:]
+        for (name, tokens) in tokenRows {
+            totalsByModel[name] = Self.saturatingSum([totalsByModel[name] ?? 0, tokens])
+        }
+        let topModel = totalsByModel
+            .filter { $0.value > 0 }
+            .sorted { lhs, rhs in
+                lhs.value == rhs.value ? lhs.key < rhs.key : lhs.value > rhs.value
+            }
+            .first?.key
+
+        return SubscriptionUsage(totalTokens: totalTokens, topModel: topModel)
+    }
+
+    private static func canonicalModelName(_ name: String) -> String {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard name.last == ")", let opening = name.lastIndex(of: "(") else { return name }
+        let effortRange = name.index(after: opening)..<name.index(before: name.endIndex)
+        let effort = String(name[effortRange])
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+        let effortVariants: Set<String> = [
+            "high", "medium", "low", "max", "min", "minimal", "none", "xhigh", "x-low", "x-high",
+            "ultra", "extra high", "extra-high", "very high", "thinking", "extended thinking"
+        ]
+        guard effortVariants.contains(effort) else { return name }
+        let base = String(name[..<opening]).trimmingCharacters(in: .whitespacesAndNewlines)
+        return base.isEmpty ? name : base
+    }
+
+    private static func saturatingSum(_ values: [Int]) -> Int {
+        values.reduce(0) { total, value in
+            let (sum, overflow) = total.addingReportingOverflow(value)
+            return overflow ? Int.max : sum
+        }
+    }
 }
 
 struct QuotaSyncResponse: Decodable {

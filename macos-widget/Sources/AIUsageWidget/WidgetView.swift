@@ -26,14 +26,16 @@ struct WidgetView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     header
-                    Divider().padding(.top, 12)
-                    ForEach(Provider.allCases) { provider in
-                        providerSection(provider).padding(.vertical, expanded ? 12 : 10)
+                    Divider().padding(.top, expanded ? 12 : 8)
+                    ForEach(model.snapshot?.visibleProviders ?? []) { provider in
+                        providerSection(provider).padding(.vertical, expanded ? 12 : 5)
                         Divider()
                     }
-                    status.padding(.top, expanded ? 12 : 10)
+                    Spacer(minLength: 0)
+                    status.padding(.top, expanded ? 12 : 8)
                 }
-                .padding(expanded ? 16 : 14)
+                .padding(expanded ? 16 : 10)
+                .frame(minHeight: PanelGeometry.height(expanded: expanded), alignment: .topLeading)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background {
                     GeometryReader { geometry in
@@ -57,7 +59,7 @@ struct WidgetView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 6) {
-                Text(language.text("今日の利用価値", "今日用量价值"))
+                Text(language.text("今日の合計トークン", "今日总 Token"))
                     .font(.system(size: expanded ? 13 : 12, weight: .medium))
                     .foregroundStyle(.secondary)
                 Spacer()
@@ -81,7 +83,7 @@ struct WidgetView: View {
             }
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    todayValue.fixedSize()
+                    todayValue
                     Spacer(minLength: 6)
                     todayTurns.fixedSize()
                 }
@@ -95,8 +97,10 @@ struct WidgetView: View {
     }
 
     private var todayValue: some View {
-        Text(WidgetFormat.dollars(model.snapshot?.todayStats?.combined?.costUsd))
+        Text(WidgetFormat.tokens(model.snapshot?.todayStats?.combined?.totalTokens))
             .font(.system(size: 31, weight: .semibold, design: .monospaced))
+            .lineLimit(1)
+            .minimumScaleFactor(0.62)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityIdentifier("widget.today.value")
     }
@@ -129,16 +133,37 @@ struct WidgetView: View {
     private func providerSection(_ provider: Provider) -> some View {
         let quota = model.snapshot?.quotaStatus?[provider]
         let today = model.snapshot?.todayStats?[provider]
+        let usage = model.snapshot?.subscriptionUsage(for: provider)
+            ?? SubscriptionUsage(totalTokens: nil, topModel: nil)
         let prefix = "widget.provider.\(provider.rawValue)"
 
-        return VStack(alignment: .leading, spacing: expanded ? 8 : 7) {
+        return VStack(alignment: .leading, spacing: expanded ? 8 : 5) {
             HStack(spacing: 7) {
                 ProviderMark(provider: provider)
                 Text(provider.name)
                     .font(.system(size: expanded ? 14 : 13, weight: .semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                     .accessibilityIdentifier(prefix)
-                Spacer(minLength: 0)
+                Spacer(minLength: 4)
+                HStack(spacing: 4) {
+                    Text(language.text("今日", "今日"))
+                        .font(.system(size: expanded ? 11 : 10, weight: .medium))
+                        .foregroundStyle(.secondary)
+                    Text(WidgetFormat.tokens(usage.totalTokens))
+                        .font(.system(size: expanded ? 13 : 12, weight: .semibold, design: .monospaced))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .accessibilityIdentifier("\(prefix).todayTokens")
+                }
             }
+            Text(usage.topModel.map { language.text("最多: \($0)", "最多: \($0)") }
+                ?? language.text("利用モデルなし", "无模型使用"))
+                .font(.system(size: expanded ? 11 : 10, weight: .medium))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .accessibilityIdentifier("\(prefix).topModel")
             if expanded {
                 Text(quota?.displayPlan ?? language.text("プラン未検出", "未检测到套餐"))
                     .font(.system(size: 12, weight: .medium))
@@ -325,7 +350,7 @@ struct WidgetView: View {
         case .confirmed(0):
             language.text("公式枠を確認できませんでした", "未能确认官方额度")
         case let .confirmed(count):
-            language.text("公式枠の同期を確認 \(count)/3", "已确认官方额度同步 \(count)/3")
+            language.text("公式枠の同期を確認 \(count)", "已确认官方额度同步 \(count)")
         case .unconfirmed:
             language.text("公式同期の結果を確認できませんでした", "未能确认官方同步结果")
         }
@@ -452,6 +477,11 @@ private extension QuotaLevel {
 }
 
 enum WidgetFormat {
+    static func tokens(_ value: Int?) -> String {
+        guard let value else { return "—" }
+        return value.formatted(.number.locale(Locale(identifier: "en_US")))
+    }
+
     static func dollars(_ value: Double?) -> String {
         guard let value, value.isFinite else { return "—" }
         return value.formatted(.currency(code: "USD").locale(Locale(identifier: "en_US")))
