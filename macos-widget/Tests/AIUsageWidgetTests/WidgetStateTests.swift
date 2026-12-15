@@ -42,6 +42,29 @@ final class WidgetStateTests: XCTestCase {
         XCTAssertEqual(restored.position, CGPoint(x: -24, y: 680))
     }
 
+    @MainActor
+    func testTokenVisibilityToggleSurvivesReload() throws {
+        let fixture = try DefaultsFixture()
+        defer { fixture.clear() }
+        func loadModel() -> WidgetState {
+            WidgetState(
+                endpoint: DashboardEndpoint(arguments: [], environment: [:]),
+                defaults: fixture.defaults, client: TestDashboard()
+            )
+        }
+
+        let model = loadModel()
+        XCTAssertFalse(model.preferences.tokensHidden)
+        model.toggleTokenVisibility()
+        XCTAssertTrue(model.preferences.tokensHidden)
+
+        let restored = loadModel()
+        XCTAssertTrue(restored.preferences.tokensHidden)
+        restored.toggleTokenVisibility()
+        XCTAssertFalse(restored.preferences.tokensHidden)
+        XCTAssertFalse(loadModel().preferences.tokensHidden)
+    }
+
     func testExplicitSingleSpacePreferenceSurvivesReload() throws {
         let fixture = try DefaultsFixture()
         defer { fixture.clear() }

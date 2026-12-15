@@ -183,6 +183,9 @@ final class LocalDashboardTests: XCTestCase {
 
     func testTokenFormatKeepsZeroDistinctFromMissingAndOmitsCurrency() {
         XCTAssertEqual(WidgetFormat.tokens(nil), "—")
+        for value: Int? in [nil, 0, 1_234_567, Int.max] {
+            XCTAssertEqual(WidgetFormat.tokens(value, hidden: true), "---,--- tokens")
+        }
         XCTAssertEqual(WidgetFormat.tokens(0), "0")
         XCTAssertEqual(WidgetFormat.tokens(1_234_567), "1,234,567")
         XCTAssertEqual(WidgetFormat.tokens(1_234_567).contains("$"), false)
