@@ -15,6 +15,7 @@ struct WidgetView: View {
     private let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
     private var language: WidgetLanguage { model.language }
     private var expanded: Bool { model.preferences.isExpanded }
+    private var tokensHidden: Bool { model.preferences.tokensHidden }
 
     var body: some View {
         ZStack {
@@ -80,22 +81,38 @@ struct WidgetView: View {
                     .background(.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 6))
             }
             ViewThatFits(in: .horizontal) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                HStack(spacing: 8) {
                     todayValue
-                    Spacer(minLength: 6)
+                    Spacer(minLength: 0)
                     todayTurns.fixedSize()
+                    tokenVisibilityButton
                 }
                 VStack(alignment: .leading, spacing: 3) {
-                    todayValue
+                    HStack(spacing: 8) {
+                        todayValue
+                        Spacer(minLength: 0)
+                        tokenVisibilityButton
+                    }
                     todayTurns
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }
 
+    private var tokenVisibilityButton: some View {
+        iconButton(
+            tokensHidden ? "eye.slash" : "eye",
+            title: tokensHidden
+                ? language.text("Show Token Counts", "トークン数を表示", "显示 Token 数")
+                : language.text("Hide Token Counts", "トークン数を隠す", "隐藏 Token 数"),
+            id: "widget.tokenVisibility",
+            action: model.toggleTokenVisibility
+        )
+        .fixedSize()
+    }
+
     private var todayValue: some View {
-        Text(WidgetFormat.tokens(model.snapshot?.todayStats?.combined?.totalTokens))
+        Text(WidgetFormat.tokens(model.snapshot?.todayStats?.combined?.totalTokens, hidden: tokensHidden))
             .font(.system(size: 31, weight: .semibold, design: .monospaced))
             .lineLimit(1)
             .minimumScaleFactor(0.62)
@@ -148,10 +165,10 @@ struct WidgetView: View {
                     Text(language.text("Today", "今日", "今日"))
                         .font(.system(size: expanded ? 11 : 10, weight: .medium))
                         .foregroundStyle(.secondary)
-                    Text(WidgetFormat.tokens(usage.totalTokens))
+                    Text(WidgetFormat.tokens(usage.totalTokens, hidden: tokensHidden))
                         .font(.system(size: expanded ? 13 : 12, weight: .semibold, design: .monospaced))
                         .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                        .minimumScaleFactor(tokensHidden ? 0.65 : 0.8)
                         .accessibilityIdentifier("\(prefix).todayTokens")
                 }
             }
@@ -477,7 +494,8 @@ private extension QuotaLevel {
 }
 
 enum WidgetFormat {
-    static func tokens(_ value: Int?) -> String {
+    static func tokens(_ value: Int?, hidden: Bool = false) -> String {
+        if hidden { return "---,--- tokens" }
         guard let value else { return "—" }
         return value.formatted(.number.locale(Locale(identifier: "en_US")))
     }

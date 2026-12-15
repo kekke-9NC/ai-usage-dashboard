@@ -29,6 +29,7 @@ struct WidgetPreferences {
 
     var layer: WidgetLayer { didSet { defaults.set(layer.rawValue, forKey: "widget.layer") } }
     var isExpanded: Bool { didSet { defaults.set(isExpanded, forKey: "widget.expanded") } }
+    var tokensHidden: Bool { didSet { defaults.set(tokensHidden, forKey: "widget.tokensHidden") } }
     var opacity: Double { didSet { defaults.set(opacity, forKey: "widget.opacity") } }
     var appearance: WidgetAppearance { didSet { defaults.set(appearance.rawValue, forKey: "widget.appearance") } }
     var language: WidgetLanguage { didSet { defaults.set(language.rawValue, forKey: "widget.language") } }
@@ -51,6 +52,7 @@ struct WidgetPreferences {
         self.defaults = defaults
         layer = defaults.string(forKey: "widget.layer").flatMap(WidgetLayer.init(rawValue:)) ?? .desktop
         isExpanded = defaults.bool(forKey: "widget.expanded")
+        tokensHidden = defaults.bool(forKey: "widget.tokensHidden")
         let savedOpacity = defaults.object(forKey: "widget.opacity") as? Double ?? 0.9
         opacity = savedOpacity.isFinite ? min(1, max(0.5, savedOpacity)) : 0.9
         appearance = defaults.string(forKey: "widget.appearance").flatMap(WidgetAppearance.init(rawValue:)) ?? .system
@@ -153,6 +155,7 @@ final class WidgetState: ObservableObject {
 
     func setLayer(_ layer: WidgetLayer) { preferences.layer = layer }
     func toggleExpanded() { preferences.isExpanded.toggle() }
+    func toggleTokenVisibility() { preferences.tokensHidden.toggle() }
     func setOpacity(_ value: Double) { preferences.opacity = value }
     func setAppearance(_ appearance: WidgetAppearance) { preferences.appearance = appearance }
     func toggleAllSpaces() { preferences.allSpaces.toggle() }
